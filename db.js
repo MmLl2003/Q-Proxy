@@ -873,11 +873,11 @@ function openDatabase(opts = {}) {
 
   function close() {
     if (closed) return;
-    flush();
+    try { flush(); } catch (_) {}
     closed = true;
     try { db.exec('PRAGMA optimize;'); } catch (_) {}
     try { db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch (_) {}
-    db.close();
+    try { db.close(); } catch (_) {}
   }
 
   return {

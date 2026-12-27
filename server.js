@@ -289,7 +289,9 @@ function sendJsonGz(req, res, obj) {
 app.set('trust proxy', 1);
 
 app.use((req, res, next) => {
-  if (req.url.startsWith('//')) req.url = req.url.replace(/^\/+/, '/');
+  const qi = req.url.indexOf('?');
+  const p = qi < 0 ? req.url : req.url.slice(0, qi);
+  if (p.includes('//')) req.url = p.replace(/\/{2,}/g, '/') + (qi < 0 ? '' : req.url.slice(qi));
   next();
 });
 app.use(cors());
@@ -4625,7 +4627,7 @@ app.get('/admin/api/logs', requireAdmin, (req, res) => {
     });
   }
   const mostRecent = filtered.slice(0, limit);
-  sendJsonGz(req, res, { logs: mostRecent.reverse(), total: recentLogs.length, capacity: RECENT_LOGS_MAX });
+  sendJsonGz(req, res, { logs: mostRecent.reverse(), total: hide ? filtered.length : recentLogs.length, capacity: RECENT_LOGS_MAX });
 });
 
 // ── Hop warnings: what is still configured but gone / turned paid / changed ──
@@ -6166,8 +6168,11 @@ function cleanHopOverrides(src, ov) {
 // A bundle definition → a normal model entry (chain of hops linked by .fallback), built from the CURRENT public models.
 // A hop whose source is gone (or no longer allowed for this user) is left out; no hops left → null.
 function materializeBundle(userId, id) {
-  const def = userId && USER_BUNDLES.bundles[userId] && USER_BUNDLES.bundles[userId][id];
-  if (!def) return null;
+  if (!userId || !id || isReservedKey(id)) return null;
+  const userMap = USER_BUNDLES.bundles[userId];
+  if (!userMap || !Object.prototype.hasOwnProperty.call(userMap, id)) return null;
+  const def = userMap[id];
+  if (!def || !Array.isArray(def.hops)) return null;
   const hops = [];
   for (const h of def.hops) {
     const src = sourceHop(h.ref, h.hop || 0, userId);

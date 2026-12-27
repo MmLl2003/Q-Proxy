@@ -2530,7 +2530,7 @@
       if (++tick % 12 === 0) { loadLimitsStatus(); loadUserActivity(); refreshUsageAndWarnings(); }
     }, 5000);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && logAutoRefreshTimer) loadLogs(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && logAutoRefreshTimer && !currentLogDay) loadLogs(); });
 
   // Requests running right now. One that is still waiting for its FIRST output gets a "skip this hop" button
   // (only offered when another usable hop is behind it).
@@ -2660,8 +2660,15 @@
       else if (incoming.length && incoming[0].id != null) logOldestId = incoming[0].id;
       else logHasMore = false;
       logOlderRows = mergeLogRows(incoming, logOlderRows);
+      let visibleIncoming = incoming;
+      if (!USER_MODE) {
+        let fresh = false;
+        for (const l of incoming) if (l.user && !logSeenUsers.has(l.user) && !knownUsers.includes(l.user)) { logSeenUsers.add(l.user); fresh = true; }
+        if (fresh) renderLogUserChips();
+        if (logUsersOff.size && !viewAs) visibleIncoming = incoming.filter(l => !logUsersOff.has(l.user || ''));
+      }
       const baseLogs = lastLogRes ? lastLogRes.logs : [];
-      const combined = mergeLogRows(incoming, baseLogs);
+      const combined = mergeLogRows(visibleIncoming, baseLogs);
       renderLogs({ ...(lastLogRes || res), logs: combined, hasMore: logHasMore }, true, true);
       // Preserve reading position when prepending older lines above the viewport in asc order.
       if (view && logOrder === 'asc') view.scrollTop = prevScrollTop + (view.scrollHeight - prevScrollH);

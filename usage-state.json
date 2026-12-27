@@ -1,0 +1,1859 @@
+{
+  "savedAt": "2026-12-26T22:19:13.192Z",
+  "literouterKeyState": {
+    "0|glm-5.2:free": {
+      "count": 1,
+      "day": "2026-11-02"
+    },
+    "0|deepseek-v4.1-flash-cheap:free": {
+      "count": 9,
+      "day": "2026-11-27"
+    },
+    "0|deepseek-v4.1-flash:free": {
+      "count": 10,
+      "day": "2026-11-27"
+    }
+  },
+  "literouterPremiumKeyState": [],
+  "literouterFreeModelCursor": {},
+  "literouterLastResetDay": "2026-11-28",
+  "literouterRotationIndex": 419,
+  "literouterPremiumRotationIndex": 0,
+  "openrouterKeyState": [
+    {
+      "count": 50,
+      "day": "2026-11-27"
+    },
+    {
+      "count": 7,
+      "day": "2026-11-27"
+    },
+    {
+      "count": 0,
+      "day": "2026-11-27"
+    },
+    {
+      "count": 0,
+      "day": "2026-11-27"
+    },
+    {
+      "count": 0,
+      "day": "2026-11-27"
+    }
+  ],
+  "openrouterKeyIndex": 1,
+  "googleModelCursor": {
+    "models/gemini-3.8-flash": 0
+  },
+  "googleUsageWindows": {
+    "models/gemini-3.8-flash|0": {
+      "rpmWindowMinute": 29968612,
+      "rpmCount": 1,
+      "tpmWindowMinute": 29968612,
+      "tpmTokens": 10332,
+      "rpdDay": "2026-12-24",
+      "rpdCount": 1
+    },
+    "gemma-4-31b-it|0": {
+      "rpmWindowMinute": 29930145,
+      "rpmCount": 1,
+      "tpmWindowMinute": 29930145,
+      "tpmTokens": 70,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 3
+    },
+    "models/gemini-3.6-flash|0": {
+      "rpmWindowMinute": 29930122,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930122,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "models/gemini-3.7-flash|0": {
+      "rpmWindowMinute": 29930120,
+      "rpmCount": 1,
+      "tpmWindowMinute": 29930120,
+      "tpmTokens": 70,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemma-4-26b-a4b-it|0": {
+      "rpmWindowMinute": 29930109,
+      "rpmCount": 3,
+      "tpmWindowMinute": 29930109,
+      "tpmTokens": 186,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 4
+    },
+    "gemini-3.1-flash-lite-preview|0": {
+      "rpmWindowMinute": 29930109,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930109,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemini-3-flash-preview|0": {
+      "rpmWindowMinute": 29930109,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930109,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemini-2.5-flash|0": {
+      "rpmWindowMinute": 29930109,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930109,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemini-3.1-flash-lite|0": {
+      "rpmWindowMinute": 29930123,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930123,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemini-2.5-flash-lite|0": {
+      "rpmWindowMinute": 29930123,
+      "rpmCount": 4,
+      "tpmWindowMinute": 29930123,
+      "tpmTokens": 232,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 4
+    },
+    "gemini-3.5-flash|0": {
+      "rpmWindowMinute": 29930123,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930123,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    },
+    "gemini-4-hydrogen|0": {
+      "rpmWindowMinute": 29930144,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930144,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 3
+    },
+    "gemini-3.5-flash-lite|0": {
+      "rpmWindowMinute": 29930126,
+      "rpmCount": 2,
+      "tpmWindowMinute": 29930126,
+      "tpmTokens": 116,
+      "rpdDay": "2026-11-27",
+      "rpdCount": 2
+    }
+  },
+  "googleLastResetDay": "2026-12-24",
+  "googleLimitMismatches": [],
+  "hopWarnings": {
+    "nvidia|nvidia/llama-3.2-nv-embedqa-1b-v1": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:23.446Z"
+    },
+    "nvidia|nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:23.844Z"
+    },
+    "nvidia|snowflake/arctic-embed-l": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:24.924Z"
+    },
+    "nvidia|nvidia/nv-embedqa-mistral-7b-v2": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:28.884Z"
+    },
+    "nvidia|nvidia/nvclip": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:29.090Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-content-safety": {
+      "kind": "gone",
+      "detail": "the provider answered: Function '3e84ff75-527b-4491-8647-530406876074': Not found for account 'Oq57Tqk9ILIwSJf9qJMqG0BQ2PpEu6JrUzdoCszH3Xc'",
+      "source": "request",
+      "since": "2026-11-27T19:07:29.472Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-embed-8b": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:29.781Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-embed-1b": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:07:33.826Z"
+    },
+    "nvidia|nvidia/embed-qa-4": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:14:58.273Z"
+    },
+    "nvidia|nvidia/cosmos-reason2-8b": {
+      "kind": "gone",
+      "detail": "the provider answered: Function 'e199b43b-6c62-4a63-9379-f60e1a953236': Not found for account 'Oq57Tqk9ILIwSJf9qJMqG0BQ2PpEu6JrUzdoCszH3Xc'",
+      "source": "request",
+      "since": "2026-11-27T19:14:58.574Z"
+    },
+    "google|gemini-2.5-flash-lite": {
+      "kind": "gone",
+      "detail": "the provider answered: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).",
+      "source": "request",
+      "since": "2026-11-27T19:23:30.813Z"
+    },
+    "nvidia|google/gemma-3-4b-it": {
+      "kind": "gone",
+      "detail": "the provider answered: Function 'c322f327-55a3-4af3-a91f-c757e2b8b135': Not found for account 'Oq57Tqk9ILIwSJf9qJMqG0BQ2PpEu6JrUzdoCszH3Xc'",
+      "source": "request",
+      "since": "2026-11-27T19:29:26.480Z"
+    },
+    "nvidia|bigcode/starcoder2-15b": {
+      "kind": "gone",
+      "detail": "the provider answered: 404 page not found",
+      "source": "request",
+      "since": "2026-11-27T19:39:33.026Z"
+    },
+    "nvidia|google/gemma-3-12b-it": {
+      "kind": "gone",
+      "detail": "the provider answered: Function 'ee47df99-c92b-4dc9-b3a7-f3fb0f087b73': Not found for account 'Oq57Tqk9ILIwSJf9qJMqG0BQ2PpEu6JrUzdoCszH3Xc'",
+      "source": "request",
+      "since": "2026-11-27T19:39:33.672Z"
+    },
+    "crowllm|hy4-flash:free": {
+      "kind": "gone",
+      "detail": "no longer in crowllm's live model list",
+      "source": "catalog",
+      "since": "2026-12-02T21:44:49.964Z"
+    },
+    "openrouter|recursive/flint-v1.0:free": {
+      "kind": "gone",
+      "detail": "no longer in openrouter's live model list",
+      "source": "catalog",
+      "since": "2026-12-03T03:44:47.170Z"
+    },
+    "crowllm|caw/glm-5.3-flash-thinking:free": {
+      "kind": "gone",
+      "detail": "no longer in crowllm's live model list",
+      "source": "catalog",
+      "since": "2026-12-06T15:44:49.535Z"
+    },
+    "openrouter|baidu/ernie-5.5-flash-preview:free": {
+      "kind": "turned-paid",
+      "detail": "\"baidu/ernie-5.5-flash-preview:free\" is no longer listed, but \"baidu/ernie-5.5-flash-preview\" is — it now costs credits",
+      "source": "catalog",
+      "since": "2026-12-07T05:27:35.141Z"
+    },
+    "nvidia|mistralai/mistral-large-4-1t-a52b": {
+      "kind": "gone",
+      "detail": "no longer in nvidia's live model list",
+      "source": "catalog",
+      "since": "2026-12-16T07:14:36.409Z"
+    },
+    "literouter|openai-gpt-oss-20b:free": {
+      "kind": "gone",
+      "detail": "no longer in literouter's live model list",
+      "source": "catalog",
+      "since": "2026-12-18T09:26:54.375Z"
+    },
+    "literouter|openai-gpt-oss-safeguard-20b:free": {
+      "kind": "gone",
+      "detail": "no longer in literouter's live model list",
+      "source": "catalog",
+      "since": "2026-12-18T09:26:54.375Z"
+    },
+    "literouter|qwen3.6-27b:free": {
+      "kind": "turned-paid",
+      "detail": "\"qwen3.6-27b:free\" is no longer listed, but \"qwen3.6-27b\" is — it now costs credits",
+      "source": "catalog",
+      "since": "2026-12-24T06:31:22.476Z"
+    },
+    "amd|Hy4-flash": {
+      "kind": "gone",
+      "detail": "no longer in amd's live model list",
+      "source": "catalog",
+      "since": "2026-12-24T11:27:16.423Z"
+    }
+  },
+  "catalogCheckedAt": {
+    "nvidia": "2026-12-26T22:04:56.272Z",
+    "zai": "2026-12-26T22:04:56.639Z",
+    "google": "2026-12-26T22:04:56.951Z",
+    "openrouter": "2026-12-26T22:04:57.786Z",
+    "literouter": "2026-12-26T22:04:58.986Z",
+    "amd": "2026-12-26T22:04:59.975Z",
+    "groq": "2026-12-26T22:04:59.170Z",
+    "crowllm": "2026-12-26T22:05:00.048Z"
+  },
+  "providerUsage": {
+    "nvidia|z-ai/glm-5.3": {
+      "provider": "nvidia",
+      "model": "z-ai/glm-5.3",
+      "count": 272,
+      "errors": 80,
+      "lastUsed": "2026-10-28T09:42:24.749Z",
+      "lastStatus": 410,
+      "skips": 5,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-10-28T09:42:24.750Z"
+    },
+    "nvidia|deepseek-ai/deepseek-v4.1-flash": {
+      "provider": "nvidia",
+      "model": "deepseek-ai/deepseek-v4.1-flash",
+      "count": 6,
+      "errors": 27,
+      "lastUsed": "2026-11-27T19:07:24.553Z",
+      "lastStatus": 410,
+      "skips": 13,
+      "lastSkipReason": "status:deprecated",
+      "lastSkipAt": "2026-12-17T20:20:54.018Z"
+    },
+    "amd|MiMo-V2.6-Flash": {
+      "provider": "amd",
+      "model": "MiMo-V2.6-Flash",
+      "count": 9,
+      "errors": 2,
+      "lastUsed": "2026-11-27T20:09:27.701Z",
+      "lastStatus": "ok",
+      "skips": 2,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-02T06:09:34.125Z"
+    },
+    "amd|MinerU2.5-Pro": {
+      "provider": "amd",
+      "model": "MinerU2.5-Pro",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-02T06:06:17.703Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|models/gemini-3.8-flash": {
+      "provider": "google",
+      "model": "models/gemini-3.8-flash",
+      "count": 10,
+      "errors": 30,
+      "lastUsed": "2026-12-24T12:54:19.559Z",
+      "lastStatus": "ok",
+      "skips": 49,
+      "lastSkipReason": "UPSTREAM_DEGRADED · HTTP 503",
+      "lastSkipAt": "2026-12-24T12:52:21.183Z"
+    },
+    "literouter|glm-5.2:free": {
+      "provider": "literouter",
+      "model": "glm-5.2:free",
+      "count": 0,
+      "errors": 1,
+      "lastUsed": "2026-11-02T18:05:35.992Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|glm-5.1-cheap:free": {
+      "provider": "literouter",
+      "model": "glm-5.1-cheap:free",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:42:51.590Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|z-ai/glm-5.3-flash": {
+      "provider": "nvidia",
+      "model": "z-ai/glm-5.3-flash",
+      "count": 1040,
+      "errors": 524,
+      "lastUsed": "2026-12-26T22:18:00.138Z",
+      "lastStatus": "ok",
+      "skips": 70,
+      "lastSkipReason": "GATEWAY_TIMEOUT · HTTP 504",
+      "lastSkipAt": "2026-12-03T14:16:15.239Z"
+    },
+    "literouter|deepseek-v4-flash-0731:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-flash-0731:free",
+      "count": 0,
+      "errors": 0,
+      "lastUsed": null,
+      "lastStatus": null,
+      "skips": 1,
+      "lastSkipReason": "status:deprecated",
+      "lastSkipAt": "2026-11-16T19:24:45.278Z"
+    },
+    "literouter|deepseek-v4-pro-cheap:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-pro-cheap:free",
+      "count": 7,
+      "errors": 5,
+      "lastUsed": "2026-11-29T05:46:09.470Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|moonshotai/kimi-k3.1-pro": {
+      "provider": "nvidia",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "count": 10,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:39:36.852Z",
+      "lastStatus": 504,
+      "skips": 2,
+      "lastSkipReason": "tpm-budget (~273876>262144)",
+      "lastSkipAt": "2026-11-19T09:22:58.622Z"
+    },
+    "google|models/gemini-3.6-flash": {
+      "provider": "google",
+      "model": "models/gemini-3.6-flash",
+      "count": 22,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:23:00.434Z",
+      "lastStatus": "ok",
+      "skips": 11,
+      "lastSkipReason": "google-limit:rpd:20/20",
+      "lastSkipAt": "2026-11-22T19:12:54.994Z"
+    },
+    "google|models/gemini-3.7-flash": {
+      "provider": "google",
+      "model": "models/gemini-3.7-flash",
+      "count": 2,
+      "errors": 7,
+      "lastUsed": "2026-11-27T19:22:31.169Z",
+      "lastStatus": "ok",
+      "skips": 7,
+      "lastSkipReason": "GATEWAY_TIMEOUT · HTTP 524",
+      "lastSkipAt": "2026-11-27T19:20:34.917Z"
+    },
+    "nvidia|google/gemma-4-31b-it": {
+      "provider": "nvidia",
+      "model": "google/gemma-4-31b-it",
+      "count": 0,
+      "errors": 50,
+      "lastUsed": "2026-11-27T19:45:05.366Z",
+      "lastStatus": 410,
+      "skips": 9,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:45:05.366Z"
+    },
+    "literouter|glm-5.3-flash-cheap:free": {
+      "provider": "literouter",
+      "model": "glm-5.3-flash-cheap:free",
+      "count": 14,
+      "errors": 9,
+      "lastUsed": "2026-11-27T19:20:12.142Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|kimi-k2.6-cheap:free": {
+      "provider": "literouter",
+      "model": "kimi-k2.6-cheap:free",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:35:52.988Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "zai|glm-4.5-flash": {
+      "provider": "zai",
+      "model": "glm-4.5-flash",
+      "count": 5,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:09:18.736Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "zai|glm-4.7-flash": {
+      "provider": "zai",
+      "model": "glm-4.7-flash",
+      "count": 13,
+      "errors": 15,
+      "lastUsed": "2026-12-24T14:18:21.526Z",
+      "lastStatus": 429,
+      "skips": 13,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-12-24T14:18:21.528Z"
+    },
+    "amd|d3": {
+      "provider": "amd",
+      "model": "d3",
+      "count": 0,
+      "errors": 7,
+      "lastUsed": "2026-11-27T19:07:53.258Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|allam-2-7b": {
+      "provider": "groq",
+      "model": "allam-2-7b",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:08:28.792Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|canopylabs/orpheus-arabic-saudi": {
+      "provider": "groq",
+      "model": "canopylabs/orpheus-arabic-saudi",
+      "count": 0,
+      "errors": 8,
+      "lastUsed": "2026-11-27T19:08:28.322Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/llama-3.2-nv-embedqa-1b-v1": {
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:23.598Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:23.619Z"
+    },
+    "nvidia|poolside/laguna-xs-2.1": {
+      "provider": "nvidia",
+      "model": "poolside/laguna-xs-2.1",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:13:09.176Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1": {
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:23.960Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:23.960Z"
+    },
+    "nvidia|openai/gpt-oss-20b": {
+      "provider": "nvidia",
+      "model": "openai/gpt-oss-20b",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:24.173Z",
+      "lastStatus": 410,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:24.174Z"
+    },
+    "google|gemma-4-31b-it": {
+      "provider": "google",
+      "model": "gemma-4-31b-it",
+      "count": 3,
+      "errors": 12,
+      "lastUsed": "2026-11-27T19:45:20.478Z",
+      "lastStatus": "ok",
+      "skips": 12,
+      "lastSkipReason": "UPSTREAM_DEGRADED · HTTP 503",
+      "lastSkipAt": "2026-11-27T19:45:10.224Z"
+    },
+    "groq|qwen/qwen3.8-27b": {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:29.257Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|snowflake/arctic-embed-l": {
+      "provider": "nvidia",
+      "model": "snowflake/arctic-embed-l",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:25.036Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:25.036Z"
+    },
+    "nvidia|nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "count": 2,
+      "errors": 2,
+      "lastUsed": "2026-11-27T20:31:58.991Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/llama-3.1-nemoguard-8b-topic-control": {
+      "provider": "nvidia",
+      "model": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+      "count": 0,
+      "errors": 258,
+      "lastUsed": "2026-11-27T20:36:31.314Z",
+      "lastStatus": 500,
+      "skips": 1,
+      "lastSkipReason": "UPSTREAM_5XX · HTTP 500",
+      "lastSkipAt": "2026-11-27T19:14:42.443Z"
+    },
+    "crowllm|caw/glm-5.3-flash-thinking:free": {
+      "provider": "crowllm",
+      "model": "caw/glm-5.3-flash-thinking:free",
+      "count": 8,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:44:20.633Z",
+      "lastStatus": "ok",
+      "skips": 5,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T19:43:59.114Z"
+    },
+    "amd|GLM-5.3-Flash": {
+      "provider": "amd",
+      "model": "GLM-5.3-Flash",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:46:01.609Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:13:11.040Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nv-embedqa-mistral-7b-v2": {
+      "provider": "nvidia",
+      "model": "nvidia/nv-embedqa-mistral-7b-v2",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:28.983Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:28.983Z"
+    },
+    "nvidia|nvidia/nvclip": {
+      "provider": "nvidia",
+      "model": "nvidia/nvclip",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:29.189Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:29.189Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-content-safety": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-content-safety",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:29.679Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:29.679Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-embed-8b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-embed-8b",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:29.874Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:29.874Z"
+    },
+    "groq|openai/gpt-oss-120b": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:30.350Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nemotron-3-ultra-550b-a55b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:13:13.417Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|canopylabs/orpheus-v1-english": {
+      "provider": "groq",
+      "model": "canopylabs/orpheus-v1-english",
+      "count": 0,
+      "errors": 8,
+      "lastUsed": "2026-11-27T19:08:30.795Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|whisper-large-v3": {
+      "provider": "groq",
+      "model": "whisper-large-v3",
+      "count": 0,
+      "errors": 8,
+      "lastUsed": "2026-11-27T19:08:31.226Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|openai/gpt-oss-safeguard-20b": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-safeguard-20b",
+      "count": 5,
+      "errors": 1,
+      "lastUsed": "2026-11-27T19:08:31.934Z",
+      "lastStatus": "ok",
+      "skips": 1,
+      "lastSkipReason": "QUOTA",
+      "lastSkipAt": "2026-11-27T19:07:33.498Z"
+    },
+    "nvidia|nvidia/nemotron-3.5-bolt-e4b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-bolt-e4b",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:13:07.763Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|whisper-large-v3-turbo": {
+      "provider": "groq",
+      "model": "whisper-large-v3-turbo",
+      "count": 0,
+      "errors": 8,
+      "lastUsed": "2026-11-27T19:08:32.380Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nemotron-3.5-embed-1b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-embed-1b",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:07:33.926Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:07:33.926Z"
+    },
+    "groq|meta-llama/llama-prompt-guard-2-86m": {
+      "provider": "groq",
+      "model": "meta-llama/llama-prompt-guard-2-86m",
+      "count": 1,
+      "errors": 14,
+      "lastUsed": "2026-11-27T19:09:51.737Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|meta-llama/llama-prompt-guard-2-22m": {
+      "provider": "groq",
+      "model": "meta-llama/llama-prompt-guard-2-22m",
+      "count": 1,
+      "errors": 14,
+      "lastUsed": "2026-11-27T19:09:52.215Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "groq|openai/gpt-oss-20b": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:34.118Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:13:10.055Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|DeepSeek-V4.1-Flash": {
+      "provider": "amd",
+      "model": "DeepSeek-V4.1-Flash",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:44:23.803Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "crowllm|hy4-flash:free": {
+      "provider": "crowllm",
+      "model": "hy4-flash:free",
+      "count": 6,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:08:54.239Z",
+      "lastStatus": "ok",
+      "skips": 2,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T19:07:48.937Z"
+    },
+    "zai|glm-4.6v-flash": {
+      "provider": "zai",
+      "model": "glm-4.6v-flash",
+      "count": 3,
+      "errors": 46,
+      "lastUsed": "2026-11-30T10:07:17.458Z",
+      "lastStatus": 429,
+      "skips": 46,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-30T10:07:17.459Z"
+    },
+    "amd|Clef": {
+      "provider": "amd",
+      "model": "Clef",
+      "count": 0,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:07:51.939Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|Gemma-4-31B-IT": {
+      "provider": "amd",
+      "model": "Gemma-4-31B-IT",
+      "count": 6,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:45:41.650Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|MiniCPM5-2B": {
+      "provider": "amd",
+      "model": "MiniCPM5-2B",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:25.067Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|MiniCPM-V-4.7-1B": {
+      "provider": "amd",
+      "model": "MiniCPM-V-4.7-1B",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:26.169Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|google/gemma-4-31b-it:free": {
+      "provider": "openrouter",
+      "model": "google/gemma-4-31b-it:free",
+      "count": 0,
+      "errors": 17,
+      "lastUsed": "2026-11-27T20:46:39.451Z",
+      "lastStatus": 429,
+      "skips": 17,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T20:46:39.451Z"
+    },
+    "amd|MiniCPM-V-4.7-35B-A3B": {
+      "provider": "amd",
+      "model": "MiniCPM-V-4.7-35B-A3B",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:08:28.076Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|Qwen3.8-27B": {
+      "provider": "amd",
+      "model": "Qwen3.8-27B",
+      "count": 2,
+      "errors": 4,
+      "lastUsed": "2026-11-27T20:14:12.939Z",
+      "lastStatus": "ok",
+      "skips": 4,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T19:08:29.423Z"
+    },
+    "amd|DeepSeek-V4-Flash": {
+      "provider": "amd",
+      "model": "DeepSeek-V4-Flash",
+      "count": 3,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:44:26.623Z",
+      "lastStatus": "ok",
+      "skips": 2,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T19:08:30.155Z"
+    },
+    "amd|d3-flash": {
+      "provider": "amd",
+      "model": "d3-flash",
+      "count": 0,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:08:32.477Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "amd|Hy4-flash": {
+      "provider": "amd",
+      "model": "Hy4-flash",
+      "count": 2,
+      "errors": 1,
+      "lastUsed": "2026-11-27T19:08:37.949Z",
+      "lastStatus": "ok",
+      "skips": 1,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T19:08:32.831Z"
+    },
+    "literouter|glm-5.3-flash:free": {
+      "provider": "literouter",
+      "model": "glm-5.3-flash:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:20:35.911Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemma-4-26b-a4b-it": {
+      "provider": "google",
+      "model": "gemma-4-26b-a4b-it",
+      "count": 4,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:09:12.686Z",
+      "lastStatus": "ok",
+      "skips": 2,
+      "lastSkipReason": "UPSTREAM_DEGRADED · HTTP 503",
+      "lastSkipAt": "2026-11-27T19:08:59.821Z"
+    },
+    "literouter|deepseek-flash:free": {
+      "provider": "literouter",
+      "model": "deepseek-flash:free",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:20:58.288Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-3.1-flash-lite-preview": {
+      "provider": "google",
+      "model": "gemini-3.1-flash-lite-preview",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:09:06.757Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-3-flash-preview": {
+      "provider": "google",
+      "model": "gemini-3-flash-preview",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:09:09.972Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-2.5-flash": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:09:13.615Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v3.1-stable:free": {
+      "provider": "literouter",
+      "model": "deepseek-v3.1-stable:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:21:16.350Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v3.1:free": {
+      "provider": "literouter",
+      "model": "deepseek-v3.1:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:21:34.949Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v3.2:free": {
+      "provider": "literouter",
+      "model": "deepseek-v3.2:free",
+      "count": 4,
+      "errors": 3,
+      "lastUsed": "2026-11-27T19:21:54.960Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4-flash-cheap:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-flash-cheap:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:22:14.329Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4-flash-uncensored:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-flash-uncensored:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:22:35.336Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4-flash:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-flash:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:23:17.735Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4-pro-stable:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-pro-stable:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:23:41.503Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4.1-flash-1017:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4.1-flash-1017:free",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:24:02.331Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4-flash-0731-uncensored:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4-flash-0731-uncensored:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:24:32.776Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4.1-flash-cheap:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4.1-flash-cheap:free",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:24:52.732Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4.1-flash:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4.1-flash:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:25:13.388Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|minimax-m2.5:free": {
+      "provider": "literouter",
+      "model": "minimax-m2.5:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:25:32.900Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3.8-flash-cheap:free": {
+      "provider": "literouter",
+      "model": "qwen3.8-flash-cheap:free",
+      "count": 0,
+      "errors": 26,
+      "lastUsed": "2026-11-27T19:26:22.766Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3.8-flash:free": {
+      "provider": "literouter",
+      "model": "qwen3.8-flash:free",
+      "count": 0,
+      "errors": 26,
+      "lastUsed": "2026-11-27T19:27:13.128Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3.6-27b:free": {
+      "provider": "literouter",
+      "model": "qwen3.6-27b:free",
+      "count": 4,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:27:32.926Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3-next-80b-a3b-instruct:free": {
+      "provider": "literouter",
+      "model": "qwen3-next-80b-a3b-instruct:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:27:51.058Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3-coder-next:free": {
+      "provider": "literouter",
+      "model": "qwen3-coder-next:free",
+      "count": 4,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:28:09.845Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/ising-calibration-1.5-31b": {
+      "provider": "nvidia",
+      "model": "nvidia/ising-calibration-1.5-31b",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:14:58.142Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3-30b-a3b:free": {
+      "provider": "literouter",
+      "model": "qwen3-30b-a3b:free",
+      "count": 4,
+      "errors": 3,
+      "lastUsed": "2026-11-27T19:28:55.649Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/embed-qa-4": {
+      "provider": "nvidia",
+      "model": "nvidia/embed-qa-4",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:14:58.367Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:14:58.367Z"
+    },
+    "nvidia|nvidia/cosmos-reason2-8b": {
+      "provider": "nvidia",
+      "model": "nvidia/cosmos-reason2-8b",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:14:58.765Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:14:58.765Z"
+    },
+    "nvidia|nvidia/ai-synthetic-video-detector": {
+      "provider": "nvidia",
+      "model": "nvidia/ai-synthetic-video-detector",
+      "count": 0,
+      "errors": 453,
+      "lastUsed": "2026-11-27T20:26:03.997Z",
+      "lastStatus": 429,
+      "skips": 4,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T20:26:03.997Z"
+    },
+    "literouter|qwen3-coder-30b-a3b-instruct:free": {
+      "provider": "literouter",
+      "model": "qwen3-coder-30b-a3b-instruct:free",
+      "count": 4,
+      "errors": 3,
+      "lastUsed": "2026-11-27T19:29:13.497Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|glm-5.2-cheap:free": {
+      "provider": "literouter",
+      "model": "glm-5.2-cheap:free",
+      "count": 4,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:29:41.147Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|kimi-2.7:free": {
+      "provider": "literouter",
+      "model": "kimi-2.7:free",
+      "count": 0,
+      "errors": 26,
+      "lastUsed": "2026-11-27T19:30:31.837Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|llama-3.3-70b-instruct-turbo:free": {
+      "provider": "literouter",
+      "model": "llama-3.3-70b-instruct-turbo:free",
+      "count": 0,
+      "errors": 26,
+      "lastUsed": "2026-11-27T19:31:23.793Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|minimax-m2:free": {
+      "provider": "literouter",
+      "model": "minimax-m2:free",
+      "count": 4,
+      "errors": 3,
+      "lastUsed": "2026-11-27T19:31:46.439Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|magistral-small:free": {
+      "provider": "literouter",
+      "model": "magistral-small:free",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:32:04.826Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|minimax-m3.1-flash:free": {
+      "provider": "literouter",
+      "model": "minimax-m3.1-flash:free",
+      "count": 4,
+      "errors": 5,
+      "lastUsed": "2026-11-27T19:32:23.564Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|minimax-3.1-flash:free": {
+      "provider": "literouter",
+      "model": "minimax-3.1-flash:free",
+      "count": 0,
+      "errors": 26,
+      "lastUsed": "2026-11-27T19:33:14.404Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|kimi-k2.7-code-cheap:free": {
+      "provider": "literouter",
+      "model": "kimi-k2.7-code-cheap:free",
+      "count": 4,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:33:45.340Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|glm-5.3-cheap:free": {
+      "provider": "literouter",
+      "model": "glm-5.3-cheap:free",
+      "count": 2,
+      "errors": 10,
+      "lastUsed": "2026-11-27T19:34:36.034Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|gpt-oss-120b:free": {
+      "provider": "literouter",
+      "model": "gpt-oss-120b:free",
+      "count": 3,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:35:21.313Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-3.1-flash-lite": {
+      "provider": "google",
+      "model": "gemini-3.1-flash-lite",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:23:30.334Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-2.5-flash-lite": {
+      "provider": "google",
+      "model": "gemini-2.5-flash-lite",
+      "count": 0,
+      "errors": 4,
+      "lastUsed": "2026-11-27T19:23:38.612Z",
+      "lastStatus": 404,
+      "skips": 4,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:23:38.612Z"
+    },
+    "google|gemini-3.5-flash": {
+      "provider": "google",
+      "model": "gemini-3.5-flash",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:24:32.637Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "google|gemini-4-hydrogen": {
+      "provider": "google",
+      "model": "gemini-4-hydrogen",
+      "count": 3,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:44:34.913Z",
+      "lastStatus": "ok",
+      "skips": 2,
+      "lastSkipReason": "UPSTREAM_DEGRADED · HTTP 503",
+      "lastSkipAt": "2026-11-27T19:26:31.921Z"
+    },
+    "google|gemini-3.5-flash-lite": {
+      "provider": "google",
+      "model": "gemini-3.5-flash-lite",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:26:36.496Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|mistralai/mistral-large-4-1t-a52b": {
+      "provider": "nvidia",
+      "model": "mistralai/mistral-large-4-1t-a52b",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:28:21.499Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|minimaxai/minimax-m3.1-flash": {
+      "provider": "nvidia",
+      "model": "minimaxai/minimax-m3.1-flash",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:29:26.194Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|google/gemma-3-4b-it": {
+      "provider": "nvidia",
+      "model": "google/gemma-3-4b-it",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:29:26.760Z",
+      "lastStatus": 404,
+      "skips": 5,
+      "lastSkipReason": "status:deprecated",
+      "lastSkipAt": "2026-12-17T20:19:15.503Z"
+    },
+    "literouter|kimi-k3-uncensored:free": {
+      "provider": "literouter",
+      "model": "kimi-k3-uncensored:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:36:13.597Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|llama-3.3-70b-instruct:free": {
+      "provider": "literouter",
+      "model": "llama-3.3-70b-instruct:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:36:32.906Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen-3.8-27b:free": {
+      "provider": "literouter",
+      "model": "qwen-3.8-27b:free",
+      "count": 0,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:37:23.286Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|mythomax-l2-13b:free": {
+      "provider": "literouter",
+      "model": "mythomax-l2-13b:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:37:42.307Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/nemotron-3.5-super-vl-120b-a12b": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:39:32.829Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|bigcode/starcoder2-15b": {
+      "provider": "nvidia",
+      "model": "bigcode/starcoder2-15b",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:39:33.155Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:39:33.156Z"
+    },
+    "nvidia|fastino/gliner2-pii": {
+      "provider": "nvidia",
+      "model": "fastino/gliner2-pii",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:39:33.460Z",
+      "lastStatus": 422,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|google/gemma-3-12b-it": {
+      "provider": "nvidia",
+      "model": "google/gemma-3-12b-it",
+      "count": 0,
+      "errors": 2,
+      "lastUsed": "2026-11-27T19:39:33.905Z",
+      "lastStatus": 404,
+      "skips": 2,
+      "lastSkipReason": "NOT_FOUND",
+      "lastSkipAt": "2026-11-27T19:39:33.905Z"
+    },
+    "nvidia|stepfun-ai/step-5-preview": {
+      "provider": "nvidia",
+      "model": "stepfun-ai/step-5-preview",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:39:39.164Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "nvidia|nvidia/riva-translate-4b-instruct-v2": {
+      "provider": "nvidia",
+      "model": "nvidia/riva-translate-4b-instruct-v2",
+      "count": 1,
+      "errors": 1,
+      "lastUsed": "2026-11-27T19:39:41.206Z",
+      "lastStatus": 400,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|openai-gpt-oss-20b:free": {
+      "provider": "literouter",
+      "model": "openai-gpt-oss-20b:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:40:02.985Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|ministral-3-14b-instruct:free": {
+      "provider": "literouter",
+      "model": "ministral-3-14b-instruct:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:40:21.104Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3-32b:free": {
+      "provider": "literouter",
+      "model": "qwen3-32b:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:40:39.506Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|ministral-3b-2512:free": {
+      "provider": "literouter",
+      "model": "ministral-3b-2512:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:40:57.008Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|minimax-m2.7:free": {
+      "provider": "literouter",
+      "model": "minimax-m2.7:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:41:17.669Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|deepseek-v4.1-flash-req:free": {
+      "provider": "literouter",
+      "model": "deepseek-v4.1-flash-req:free",
+      "count": 0,
+      "errors": 6,
+      "lastUsed": "2026-11-27T19:42:07.454Z",
+      "lastStatus": 403,
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|openai-gpt-oss-safeguard-20b:free": {
+      "provider": "literouter",
+      "model": "openai-gpt-oss-safeguard-20b:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:42:26.368Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|glm-5.4-cheap:free": {
+      "provider": "literouter",
+      "model": "glm-5.4-cheap:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:43:13.014Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "literouter|qwen3.8-27b:free": {
+      "provider": "literouter",
+      "model": "qwen3.8-27b:free",
+      "count": 2,
+      "errors": 0,
+      "lastUsed": "2026-11-27T19:43:31.943Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|google/gemma-4-26b-a4b-it:free": {
+      "provider": "openrouter",
+      "model": "google/gemma-4-26b-a4b-it:free",
+      "count": 0,
+      "errors": 10,
+      "lastUsed": "2026-11-27T20:46:44.765Z",
+      "lastStatus": 429,
+      "skips": 10,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T20:46:44.765Z"
+    },
+    "openrouter|baidu/ernie-5.5-flash-preview:free": {
+      "provider": "openrouter",
+      "model": "baidu/ernie-5.5-flash-preview:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:42:21.820Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|google/lyria-3-clip-preview": {
+      "provider": "openrouter",
+      "model": "google/lyria-3-clip-preview",
+      "count": 0,
+      "errors": 10,
+      "lastUsed": "2026-11-27T20:46:50.433Z",
+      "lastStatus": 400,
+      "skips": 8,
+      "lastSkipReason": "QUOTA",
+      "lastSkipAt": "2026-11-27T20:46:11.274Z"
+    },
+    "openrouter|google/lyria-3-pro-preview": {
+      "provider": "openrouter",
+      "model": "google/lyria-3-pro-preview",
+      "count": 1,
+      "errors": 7,
+      "lastUsed": "2026-11-27T20:46:17.819Z",
+      "lastStatus": "ok",
+      "skips": 7,
+      "lastSkipReason": "QUOTA",
+      "lastSkipAt": "2026-11-27T20:45:55.522Z"
+    },
+    "openrouter|liquid/lfm-3-1.7b:free": {
+      "provider": "openrouter",
+      "model": "liquid/lfm-3-1.7b:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:42:38.553Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|particle-ai/particle-1:free": {
+      "provider": "openrouter",
+      "model": "particle-ai/particle-1:free",
+      "count": 1,
+      "errors": 3,
+      "lastUsed": "2026-11-27T20:44:52.229Z",
+      "lastStatus": "ok",
+      "skips": 3,
+      "lastSkipReason": "RATE_LIMIT · HTTP 429",
+      "lastSkipAt": "2026-11-27T20:44:25.823Z"
+    },
+    "openrouter|recursive/flint-v1.0:free": {
+      "provider": "openrouter",
+      "model": "recursive/flint-v1.0:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:42:53.270Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|nvidia/nemotron-3.5-super-vl:free": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:43:01.330Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|openrouter/free": {
+      "provider": "openrouter",
+      "model": "openrouter/free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:43:07.827Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:43:17.935Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|nvidia/nemotron-3.5-lightning:free": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:43:25.932Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "openrouter|nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-11-27T20:43:32.826Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    },
+    "crowllm|z-ai/glm-5.3:free": {
+      "provider": "crowllm",
+      "model": "z-ai/glm-5.3:free",
+      "count": 1,
+      "errors": 0,
+      "lastUsed": "2026-12-01T19:27:08.615Z",
+      "lastStatus": "ok",
+      "skips": 0,
+      "lastSkipReason": null,
+      "lastSkipAt": null
+    }
+  }
+}

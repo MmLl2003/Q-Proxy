@@ -1,0 +1,145 @@
+{
+  "chat-template-thinking-toggle": {
+    "label": "Chat template — enable_thinking",
+    "description": "Adds enable_thinking to chat_template_kwargs. Default is ON.",
+    "transport": "chat_template_kwargs",
+    "fields": {
+      "enable_thinking": {
+        "label": "Thinking",
+        "type": "boolean",
+        "default": true,
+        "description": "Explicitly enable or disable thinking for models whose chat template exposes enable_thinking."
+      }
+    },
+    "match": [
+      {
+        "provider": "nvidia",
+        "modelPrefix": "google/gemma-4-"
+      }
+    ]
+  },
+  "chat-template-thinking-plus-clear": {
+    "label": "Chat template — enable_thinking + clear_thinking",
+    "description": "Two boolean controls forwarded through chat_template_kwargs: enable_thinking and clear_thinking.",
+    "transport": "chat_template_kwargs",
+    "fields": {
+      "enable_thinking": {
+        "label": "Thinking",
+        "type": "boolean",
+        "default": true,
+        "description": "Enable or disable turn-level thinking."
+      },
+      "clear_thinking": {
+        "label": "Clear preserved thinking",
+        "type": "boolean",
+        "default": false,
+        "description": "Controls whether preserved thinking is cleared where the model/deployment supports that feature."
+      }
+    },
+    "match": [
+      {
+        "provider": "nvidia",
+        "modelPrefix": "z-ai/glm4.7"
+      }
+    ]
+  },
+  "reasoning-effort-select": {
+    "label": "Reasoning effort (options set per model)",
+    "description": "Top-level reasoning_effort. Different models accept different value sets (low/high/max, none/high/max, low/medium/high/xhigh, etc.) — the schema just fixes the wire shape (a single top-level 'reasoning_effort' string); the actual allowed values are curated per model in the Admin panel, not baked in here.",
+    "transport": "top_level",
+    "fields": {
+      "reasoning_effort": {
+        "label": "Reasoning effort",
+        "type": "select",
+        "optionsPerHop": true,
+        "defaultOptions": [
+          "low",
+          "high",
+          "max"
+        ],
+        "default": "max",
+        "description": "Pick a value from this model's option list, or choose Custom to type a value that isn't listed yet. Nothing is sent for this field until a value is actually picked or typed."
+      }
+    },
+    "match": [
+      {
+        "provider": "nvidia",
+        "modelEquals": "moonshotai/kimi-k3"
+      },
+      {
+        "provider": "nvidia",
+        "modelPrefix": "deepseek-ai/deepseek-v4-"
+      }
+    ]
+  },
+  "raw-chat-template-kwargs": {
+    "label": "Raw — chat_template_kwargs",
+    "description": "Escape hatch for a model/template whose chat-template parameters are not yet worth turning into structured controls.",
+    "transport": "chat_template_kwargs",
+    "fields": {
+      "__raw": {
+        "label": "chat_template_kwargs JSON",
+        "type": "json",
+        "default": {},
+        "description": "Enter the object that should be sent as chat_template_kwargs."
+      }
+    }
+  },
+  "raw-top-level": {
+    "label": "Raw — top-level request fields",
+    "description": "Escape hatch for provider/model parameters that belong directly in the request body.",
+    "transport": "top_level",
+    "fields": {
+      "__raw": {
+        "label": "Top-level JSON",
+        "type": "json",
+        "default": {},
+        "description": "Enter request fields that should be merged into the chat-completions body."
+      }
+    }
+  },
+  "thinking-and-effort": {
+    "label": "Thinking toggle + effort (keys and placement set per model)",
+    "description": "The unified schema the Admin 🧪 detector writes. Two optional fields, each sent ONLY if the hop switches it on: a thinking on/off toggle and an effort level. What the toggle is really called on the wire (thinking / enable_thinking / ...) and where each field goes (inside chat_template_kwargs, or top level) are set per hop, so one schema covers every model.",
+    "transport": "chat_template_kwargs",
+    "fields": {
+      "thinking_toggle": {
+        "label": "Thinking",
+        "type": "boolean",
+        "default": true,
+        "enabledByDefault": false,
+        "keyPerHop": true,
+        "transportPerHop": true,
+        "description": "On/off switch for thinking. Sent only if enabled on the hop, under the key and transport set on the hop."
+      },
+      "reasoning_effort": {
+        "label": "Reasoning effort",
+        "type": "select",
+        "optionsPerHop": true,
+        "defaultOptions": [
+          "low",
+          "high",
+          "max"
+        ],
+        "enabledByDefault": false,
+        "keyPerHop": true,
+        "transportPerHop": true,
+        "description": "Effort level. The allowed values are curated per hop; nothing is sent until a value is picked and the field is enabled on the hop."
+      }
+    }
+  },
+  "raw": {
+    "label": "Raw (detected extra fields, placement set per model)",
+    "description": "Written by the 🧪 detector when an example has reasoning fields that are not a plain on/off toggle or effort level. The whole object is sent as-is in the transport chosen on the hop.",
+    "transport": "chat_template_kwargs",
+    "fields": {
+      "__raw": {
+        "label": "Raw JSON",
+        "type": "json",
+        "default": {},
+        "transportPerHop": true,
+        "description": "Object merged into chat_template_kwargs or the top level of the request, as chosen on the hop."
+      }
+    }
+  }
+}

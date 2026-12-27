@@ -1,0 +1,13 @@
+node_modules/
+test/ui/node_modules/
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.patch
+*.db
+*.db-wal
+*.db-shm
+transcripts/
+test/scenario.json

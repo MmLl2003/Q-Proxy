@@ -13,53 +13,74 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0A0D12;
-    --surface: #12161F;
-    --surface-2: #1A2030;
-    --border: #232B3C;
-    --text: #E7ECF4;
-    --text-dim: #8891A3;
-    --text-faint: #5B6478;
+    --bg: #0B0F17;
+    --surface: #101622;
+    --surface-2: #151D2C;
+    --inset: #080C13;
+    --border: rgba(255, 255, 255, .075);
+    --border-strong: rgba(255, 255, 255, .14);
+    --highlight: inset 0 1px 0 rgba(255, 255, 255, .04);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-lg: 0 24px 64px -16px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 255, 255, .05);
+    --accent-glow: rgba(79, 209, 197, .18);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --text: #EDF2F9;
+    --text-dim: #8E99AD;
+    --text-faint: #5D677C;
     --accent: #4FD1C5;
-    --accent-dim: #1F3A38;
+    --accent-dim: #173433;
     --free: #34D399;
     --credits: #FBBF24;
     --broken: #F87171;
     --experimental: #A78BFA;
-    --disabled: #5B6478;
+    --disabled: #5D677C;
     --unlimited: #60A5FA;
     --warn: #E6A028;
     --ok: #4ADE80;
-    --inset: #0D1119;
     --control-h: 36px;
     --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color-scheme: dark;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .14) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .13); border: 2px solid transparent; background-clip: content-box; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .24); border: 2px solid transparent; background-clip: content-box; }
   html, body { margin: 0; padding: 0; }
   body {
-    background: radial-gradient(ellipse 1200px 600px at 20% -10%, #101825 0%, var(--bg) 55%), var(--bg);
+    background:
+      radial-gradient(ellipse 900px 520px at 18% -12%, rgba(79, 209, 197, .07) 0%, transparent 60%),
+      radial-gradient(ellipse 700px 420px at 85% 0%, rgba(96, 165, 250, .045) 0%, transparent 55%),
+      var(--bg);
     color: var(--text);
     font-family: var(--font-body);
     font-size: 14px;
     line-height: 1.5;
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   }
   a { color: var(--accent); }
   button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
-  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 2px;
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 2px solid transparent; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(79, 209, 197, .55);
   }
   button:disabled { opacity: .5; cursor: not-allowed; }
   /* One look for every text field, dropdown and checkbox. Zero specificity (:where), so any component can still override it. */
   :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select) {
-    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
-    height: var(--control-h); padding: 0 10px; min-width: 0;
+    background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    height: var(--control-h); padding: 0 11px; min-width: 0;
+    transition: border-color .14s var(--ease), box-shadow .14s var(--ease), background-color .14s var(--ease);
+  }
+  :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select):hover { border-color: var(--border-strong); }
+  :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select):focus-visible {
+    outline: none; border-color: rgba(79, 209, 197, .65); box-shadow: 0 0 0 3px var(--accent-glow);
   }
   :where(input[type=checkbox], input[type=radio]) { accent-color: var(--accent); }
   ::placeholder { color: var(--text-faint); }
@@ -67,62 +88,85 @@
   /* ---------- Login gate ---------- */
   #login-gate {
     min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+    background:
+      radial-gradient(520px 340px at 50% 42%, rgba(79, 209, 197, .10), transparent 70%),
+      radial-gradient(640px 420px at 50% 60%, rgba(96, 165, 250, .05), transparent 72%);
   }
   .login-card {
-    width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 14px; padding: 32px 28px;
+    width: 100%; max-width: 392px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, .005)), var(--surface);
+    border: 1px solid var(--border-strong); border-radius: 16px; padding: 34px 30px;
+    box-shadow: var(--highlight), var(--shadow-lg);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   }
   .login-card .qmark { margin-bottom: 18px; }
-  .login-card h1 { font-family: var(--font-display); font-size: 22px; letter-spacing: -0.01em; margin: 0 0 6px; }
-  .login-card p { color: var(--text-dim); font-size: 13px; margin: 0 0 20px; }
-  .login-card input[type="password"] { width: 100%; height: 40px; padding: 0 12px; font-family: var(--font-mono); }
+  .login-card h1 { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .login-card p { color: var(--text-dim); font-size: 13px; margin: 0 0 20px; line-height: 1.5; }
+  .login-card input[type="password"] { width: 100%; height: 40px; padding: 0 12px; font-family: var(--font-mono); letter-spacing: .04em; }
   .login-card .stay-label { margin: 12px 0 14px; }
-  .btn-primary { background: var(--accent); color: #04211F; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
-  .btn-primary:hover { filter: brightness(1.08); }
-  .btn-primary:disabled { filter: none; }
+  .btn-primary {
+    background: var(--accent); color: #04211F; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 4px 14px -4px rgba(79, 209, 197, .45);
+    transition: filter .14s var(--ease), transform .08s var(--ease), box-shadow .14s var(--ease);
+  }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-primary:active { transform: translateY(.5px); }
+  .btn-primary:disabled { filter: none; box-shadow: none; }
   .login-card .btn-primary { width: 100%; height: 40px; padding: 0 12px; }
   .login-error { color: var(--broken); font-size: 13px; margin-top: 10px; min-height: 18px; }
 
   /* ---------- Shell ---------- */
-  #dashboard { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
-  header.top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 22px; }
+  #dashboard { max-width: 1200px; margin: 0 auto; padding: 0 20px 80px; }
+  header.top {
+    position: sticky; top: 0; z-index: 35;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+    margin: 0 -20px 24px; padding: 13px 20px;
+    background: rgba(11, 15, 23, .76);
+    backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid var(--border);
+  }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .qmark { width: 30px; height: 30px; flex: none; display: block; }
   .qmark-lg { width: 48px; height: 48px; }
-  header.top h1 { font-family: var(--font-display); font-size: 21px; letter-spacing: -0.01em; margin: 0; line-height: 1.1; }
+  header.top h1 { font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
   .brand-sub { color: var(--text-faint); font-size: 12px; padding-left: 10px; border-left: 1px solid var(--border); }
   .header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   .live { display: inline-flex; align-items: center; gap: 8px; }
   .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--free); box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: pulse 2.4s infinite; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.5);} 70% { box-shadow: 0 0 0 8px rgba(52,211,153,0);} 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0);} }
   .view-as { height: 32px; font-size: 12.5px; }
-  #view-as-banner { background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-size: 12.5px; }
+  #view-as-banner { background: var(--surface); border: 1px solid rgba(79,209,197,.45); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; font-size: 12.5px; box-shadow: var(--highlight); }
   /* "View as <user>": hide everything that edits, and every panel that is the Admin's alone */
   body.viewing-user :is(.edit-btn, .test-hop-btn, .del-btn, .sync-btn, .sync-api-btn, .sync-item-btn, #add-form-toggle, #add-model-panel, .admin-only) { display: none !important; }
-  header.top .meta { color: var(--text-faint); font-size: 12px; font-family: var(--font-mono); }
+  header.top .meta { color: var(--text-faint); font-size: 12px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
   /* ---------- Summary stat row ---------- */
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 22px; }
-  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-  .stat .n { font-family: var(--font-display); font-size: 24px; }
-  .stat .l { color: var(--text-dim); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .stat {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent), var(--surface);
+    border: 1px solid var(--border); border-radius: 11px; padding: 14px 16px;
+    box-shadow: var(--highlight); transition: border-color .16s var(--ease);
+  }
+  .stat:hover { border-color: var(--border-strong); }
+  .stat .n { font-family: var(--font-display); font-size: 25px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .stat .l { color: var(--text-dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
 
   /* ---------- Warnings ---------- */
   #warnings { margin-bottom: 26px; }
   .warn-item {
     display: flex; gap: 10px; align-items: flex-start; background: linear-gradient(90deg, rgba(248,113,113,.08), transparent);
-    border: 1px solid rgba(248,113,113,.35); border-left: 3px solid var(--broken); border-radius: 8px;
-    padding: 10px 14px; margin-bottom: 8px; font-size: 13px;
+    border: 1px solid rgba(248,113,113,.24); border-left: 3px solid var(--broken); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 8px; font-size: 13px; line-height: 1.45;
   }
-  .warn-item.experimental { border-color: rgba(167,139,250,.35); border-left-color: var(--experimental); background: linear-gradient(90deg, rgba(167,139,250,.08), transparent); }
+  .warn-item.experimental { border-color: rgba(167,139,250,.24); border-left-color: var(--experimental); background: linear-gradient(90deg, rgba(167,139,250,.08), transparent); }
   .warn-item .id { font-family: var(--font-mono); color: var(--text); }
   .warn-item .msg { color: var(--text-dim); }
 
   /* ---------- Section headers ---------- */
   section { margin-bottom: 30px; }
   .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .section-head h2 { font-family: var(--font-display); font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin: 0; }
-  .section-head .count { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); }
+  .section-head h2 { font-family: var(--font-display); font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); margin: 0; }
+  .section-head .count { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
   .section-head .count.split { display: flex; gap: 10px; align-items: center; }
 
   /* ---------- Models toolbar ---------- */
@@ -216,23 +260,24 @@
     color: var(--text-dim);
     border-radius: 999px;
     padding: 5px 12px 5px 7px;
-    font-size: 11.5px;
+    font-size: 11.5px; font-weight: 500;
     cursor: pointer;
+    transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease), box-shadow .14s var(--ease);
   }
   .provider-tab-btn:not(:has(.pbadge)) { padding-left: 12px; }
-  .provider-tab-btn:hover { border-color: var(--text-faint); }
-  .provider-tab-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .provider-tab-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .provider-tab-btn.active { border-color: rgba(79,209,197,.45); color: var(--accent); background: rgba(79,209,197,.10); box-shadow: 0 0 0 1px rgba(79,209,197,.12); }
   .provider-reset-banner {
     display: flex; align-items: center; gap: 8px; padding: 6px 16px; font-size: 11.5px;
     color: var(--text-dim); background: rgba(255,255,255,.02); border-bottom: 1px solid var(--border);
   }
-  .provider-reset-banner .countdown { font-family: var(--font-mono); color: var(--text); }
+  .provider-reset-banner .countdown { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; }
 
   /* ---------- Provider group ---------- */
-  .provider-group { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .provider-group { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; overflow: hidden; box-shadow: var(--highlight); }
   .provider-group-head {
-    display: flex; align-items: center; justify-content: space-between; padding: 12px 16px;
-    background: var(--surface-2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,.025), transparent), var(--surface-2); border-bottom: 1px solid var(--border);
   }
   .provider-group-head .pname { font-family: var(--font-display); font-size: 14px; display: inline-flex; align-items: center; gap: 9px; }
   .sync-btn { border-radius: 6px; padding: 5px 10px; font-size: 12px; }
@@ -270,8 +315,8 @@
   .gm-name { font-size: 10px; color: var(--text-faint); letter-spacing: .03em; }
   .gm { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
   .gm-l { color: var(--text-faint); font-size: 10px; letter-spacing: .06em; }
-  .gm-bar { height: 6px; border-radius: 3px; background: var(--border, #2a2a33); overflow: hidden; }
-  .gm-bar i { display: block; height: 100%; background: var(--accent, #7c6cf0); }
+  .gm-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .gm-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(79,209,197,.78), var(--accent)); box-shadow: 0 0 10px rgba(79,209,197,.32); transition: width .35s var(--ease); }
   .gm-v { font-variant-numeric: tabular-nums; color: var(--text-faint); }
   .gm-v b { color: var(--text, #eee); font-size: 13px; }
   .gm-v small { font-size: 10px; }
@@ -282,7 +327,7 @@
   .kp-key, .kp-kind { color: var(--text-faint); font-size: 10px; }
   .kp-row { display: grid; grid-template-columns: minmax(80px, 1fr) 70px auto auto; gap: 8px; align-items: center; margin-top: 5px; font-size: 11px; }
   .kp-row.kp-on .kp-name { color: var(--text, #eee); }
-  .kp-now { color: var(--accent, #7c6cf0); font-size: 10px; }
+  .kp-now { color: var(--accent); font-size: 10px; }
   .kp-pick { padding: 1px 8px; font-size: 10px; }
   .sync-tier-hint { color: var(--text-faint); font-size: 10px; }
   .sync-tier > .sync-items { padding: 4px 10px 10px; }
@@ -314,17 +359,25 @@
     align-items: start;
     padding: 14px 16px;
   }
-  .model-card { padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .model-card {
+    padding: 15px 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .022), transparent 55%), var(--surface-2);
+    border: 1px solid var(--border); border-radius: 11px;
+    box-shadow: var(--highlight), var(--shadow-sm);
+    transition: border-color .15s var(--ease), background-color .15s var(--ease);
+  }
+  .model-card:hover { border-color: var(--border-strong); }
   .model-card-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-  .model-id { font-family: var(--font-mono); font-weight: 600; font-size: 13.5px; }
+  .model-id { font-family: var(--font-mono); font-weight: 600; font-size: 13px; letter-spacing: -0.01em; }
   .model-combo { display: flex; align-items: center; gap: 8px; color: var(--text-faint); font-size: 11.5px; margin-bottom: 10px; font-family: var(--font-mono); }
   .model-meta { display: grid; gap: 4px; margin-bottom: 10px; }
   .model-meta-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12px; }
   .model-meta-k { color: var(--text-faint); text-transform: uppercase; font-size: 10.5px; letter-spacing: .04em; }
-  .model-meta-v { color: var(--text-dim); font-family: var(--font-mono); overflow-wrap: anywhere; }
+  .model-meta-v { color: var(--text-dim); font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .badge {
-    font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; font-weight: 600;
-    padding: 2px 7px; border-radius: 100px; border: 1px solid transparent;
+    display: inline-flex; align-items: center; line-height: 1.25;
+    font-size: 10px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600;
+    padding: 2px 7px; border-radius: 999px; border: 1px solid transparent;
   }
   .badge.active { color: var(--free); background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.3); }
   .badge.deprecated { color: var(--broken); background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.3); }
@@ -352,14 +405,16 @@
     border-radius: 999px;
     padding: 2px 8px;
     cursor: pointer;
+    transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease);
   }
   .model-tag:hover { border-color: var(--accent); color: var(--accent); }
   .model-tag.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 
   .chain { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
   .hop {
-    font-family: var(--font-mono); font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 11.5px; background: var(--inset); border: 1px solid var(--border);
     border-radius: 7px; padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    transition: border-color .14s var(--ease);
   }
   .hop.hop-active-recent { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-dim); }
   .hop .hop-provider { display: flex; align-items: center; gap: 6px; color: var(--text-faint); font-size: 10px; text-transform: uppercase; }
@@ -375,12 +430,17 @@
 
   /* ---------- Usage panel ---------- */
   .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-  .usage-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .usage-card {
+    background: linear-gradient(180deg, rgba(255,255,255,.02), transparent), var(--surface);
+    border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    box-shadow: var(--highlight); transition: border-color .15s var(--ease);
+  }
+  .usage-card:hover { border-color: var(--border-strong); }
   .usage-card h3 { font-family: var(--font-display); font-size: 13.5px; margin: 0 0 10px; }
-  .usage-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 12.5px; }
+  .usage-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.055); font-size: 12.5px; }
   .usage-row:last-child { border-bottom: none; }
   .usage-row .k { color: var(--text-dim); flex: 0 1 auto; max-width: 55%; overflow-wrap: break-word; }
-  .usage-row .v { font-family: var(--font-mono); text-align: right; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .usage-row .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .live-tag, .est-tag { white-space: nowrap; }
   .live-tag { font-size: 9.5px; text-transform: uppercase; background: rgba(52,211,153,.12); color: var(--free); border: 1px solid rgba(52,211,153,.3); border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
   .est-tag { font-size: 9.5px; text-transform: uppercase; background: rgba(255,255,255,.05); color: var(--text-faint); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
@@ -388,8 +448,10 @@
   details.usage-table-wrap { margin-top: 16px; }
   summary { cursor: pointer; color: var(--text-dim); font-size: 12.5px; padding: 4px 0; }
   table.usage-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-  table.usage-table th { text-align: left; color: var(--text-faint); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); text-transform: uppercase; font-size: 10.5px; }
-  table.usage-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); }
+  table.usage-table th { text-align: left; color: var(--text-faint); font-weight: 500; padding: 7px 10px; border-bottom: 1px solid var(--border); text-transform: uppercase; font-size: 10.5px; letter-spacing: .06em; background: rgba(255,255,255,.02); }
+  table.usage-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.05); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  table.usage-table tbody tr:hover td { background: rgba(255,255,255,.025); }
+  table.usage-table tbody tr:last-child td { border-bottom: none; }
 
   /* ---------- Logs ---------- */
   .logs-toolbar { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -400,7 +462,7 @@
   .tool-panel { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: rgba(255,255,255,.015); }
   .tool-panel table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
   .tool-panel th, .tool-panel td { padding: 3px 5px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: middle; }
-  .tool-panel input[type=text], .tool-panel input[type=number], .tool-panel textarea, .tool-panel select { background: #0A0D13; color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 3px 5px; font: inherit; }
+  .tool-panel input[type=text], .tool-panel input[type=number], .tool-panel textarea, .tool-panel select { background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 3px 5px; font: inherit; }
   .tool-panel input[type=number] { width: 84px; }
   .tool-panel .tp-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; }
   .tier-chip { display: inline-block; font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--text-dim); margin-left: 6px; }
@@ -422,12 +484,12 @@
   .cards-more select { font-size: 12px; padding: 3px 6px; }
   .cards-more button { font-size: 12px; padding: 5px 10px; }
   .model-card.cap-hidden { display: none; }
-  section, #providers .provider-group { scroll-margin-top: 12px; }
+  section, #providers .provider-group { scroll-margin-top: 76px; }
   /* room below the last section, so the section guide can bring even the bottom sections to the top of the window */
   #dashboard::after { content: ''; display: block; height: 90vh; }
   /* Section guide: a side panel listing every section, the one you are in highlighted. Docked on wide windows (the page makes room
      for it), a slide-over drawer on narrow ones. The little tab at the edge folds it away. The Logs view keeps its own arrows. */
-  #section-guide { position: fixed; left: 0; top: 0; bottom: 0; width: 214px; z-index: 40; display: flex; flex-direction: column; background: rgba(14,19,27,.98); border-right: 1px solid var(--border); transform: translateX(-100%); transition: transform .18s ease; }
+  #section-guide { position: fixed; left: 0; top: 0; bottom: 0; width: 214px; z-index: 45; display: flex; flex-direction: column; background: rgba(14,19,27,.98); border-right: 1px solid var(--border); transform: translateX(-100%); transition: transform .18s ease; }
   #section-guide[hidden] { display: none; }
   #section-guide.open { transform: none; box-shadow: 6px 0 24px rgba(0,0,0,.35); }
   #section-guide .sg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 8px 14px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
@@ -437,27 +499,85 @@
   #section-guide .sg-list button.on { color: var(--text); font-weight: 600; background: rgba(43,168,158,.16); border-left-color: var(--accent, #4FD1C5); }
   #section-guide .sg-close, #sg-tab { border: 1px solid var(--border); background: rgba(20,26,36,.92); color: var(--text); cursor: pointer; border-radius: 6px; font-size: 14px; line-height: 1; }
   #section-guide .sg-close { width: 26px; height: 26px; }
-  #sg-tab { position: fixed; left: 0; top: 14px; z-index: 39; width: 30px; height: 34px; border-left: 0; border-radius: 0 8px 8px 0; }
+  #sg-tab { position: fixed; left: 0; top: 72px; z-index: 42; width: 30px; height: 34px; border-left: 0; border-radius: 0 8px 8px 0; }
   #sg-tab:hover, #section-guide .sg-close:hover { border-color: var(--accent, #4FD1C5); }
   #sg-tab[hidden] { display: none; }
   @media (min-width: 900px) { body.sg-docked { padding-left: 214px; } body.sg-docked #section-guide { box-shadow: none; } }
   .logs-wrap { position: relative; }
-  .log-jump { position: absolute; right: 14px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
-  .log-jump button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--border); background: rgba(20,26,36,.92); color: var(--text); cursor: pointer; font-size: 14px; line-height: 1; }
-  .log-jump button:hover { border-color: var(--accent, #2BA89E); }
+  .log-jump { position: absolute; right: 14px; bottom: 12px; display: flex; flex-direction: column; gap: 5px; z-index: 3; }
+  .log-jump button {
+    width: 30px; height: 30px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.11); background: rgba(15,20,30,.78);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0,0,0,.38);
+    color: var(--text); cursor: pointer; font-size: 14px; line-height: 1;
+    transition: opacity .18s ease, transform .18s ease, border-color .15s ease, background .15s ease;
+  }
+  .log-jump button:hover { border-color: var(--accent, #2BA89E); background: rgba(24,33,48,.92); }
+  .log-jump button#log-jump-end { transition: opacity .18s ease, transform .18s ease, margin-top .18s ease, height .18s ease, border-width .18s ease, border-color .15s ease, background .15s ease; overflow: hidden; }
+  .log-jump button.at-end { opacity: 0; height: 0; margin-top: -5px; border-width: 0; transform: translateY(6px) scale(.85); pointer-events: none; }
   .log-line.peek .msg { max-height: 4.4em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); cursor: pointer; }
   .log-peek { max-height: 7em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); cursor: pointer; }
   .logs-view {
-    background: #0A0D13; border: 1px solid var(--border); border-radius: 8px;
-    max-height: 480px; overflow-y: auto; font-family: var(--font-mono); font-size: 11.5px;
+    background: #0B0F17; border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
+    max-height: 480px; overflow-y: auto;
+    font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', var(--font-mono), ui-monospace, monospace;
+    font-size: 11.5px; font-variant-numeric: tabular-nums;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent;
   }
-  .log-line { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid rgba(255,255,255,.03); word-break: break-word; }
-  .log-line .ts { color: var(--text-faint); flex-shrink: 0; }
-  .log-line .lvl { flex-shrink: 0; font-weight: 600; width: 46px; }
-  .log-line .msg { color: var(--text-dim); flex: 1 1 auto; min-width: 0; white-space: pre-wrap; }
-  .log-line.lvl-ERROR .lvl, .log-line.lvl-ERROR .msg { color: var(--broken); }
-  .log-line.lvl-WARN .lvl, .log-line.lvl-WARN .msg { color: var(--warn); }
-  .log-line.lvl-INFO .lvl { color: var(--text-faint); }
+  .logs-view::-webkit-scrollbar { width: 8px; height: 8px; }
+  .logs-view::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 999px; }
+  .logs-view::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.26); }
+  .log-line {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px;
+    padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,.035);
+    border-left: 2px solid transparent; word-break: break-word;
+    transition: background .12s ease;
+  }
+  .log-line[data-rband="1"] { background: rgba(255,255,255,.02); }
+  .log-line:hover { background: rgba(255,255,255,.04); }
+  .log-line .ts { color: #64748b; font-size: 10.5px; flex-shrink: 0; }
+  .log-line .lvl {
+    flex-shrink: 0; font-weight: 700; font-size: 10px; line-height: 15px;
+    letter-spacing: .04em; padding: 1px 6px; border-radius: 5px;
+    min-width: 50px; width: auto; text-align: center;
+    background: rgba(148,163,184,.12); color: #94A3B8;
+  }
+  .log-line .msg { color: #CBD5E1; flex: 1 1 auto; min-width: 0; white-space: pre-wrap; }
+  .log-line.lvl-ERROR { border-left-color: rgba(248,113,113,.75); }
+  .log-line.lvl-ERROR .lvl { background: rgba(248,113,113,.16); color: #FCA5A5; }
+  .log-line.lvl-ERROR .msg { color: #FCA5A5; }
+  .log-line.lvl-WARN { border-left-color: rgba(251,191,36,.72); }
+  .log-line.lvl-WARN .lvl { background: rgba(251,191,36,.15); color: #FCD34D; }
+  .log-line.lvl-WARN .msg { color: #FDE68A; }
+  .log-line.lvl-INFO { border-left-color: rgba(148,163,184,.25); }
+  .log-line.lvl-INFO .lvl { background: rgba(148,163,184,.12); color: #94A3B8; }
+  .log-line.lvl-INFO .msg { flex: 1 1 240px; }
+  /* Hide fold arrow on INFO one-liners until hover (still clickable + keeps keyboard/test access) */
+  .log-line.lvl-INFO .fold { opacity: 0; transition: opacity .12s ease; }
+  .log-line.lvl-INFO:hover .fold, .log-line.lvl-INFO:focus-within .fold, .log-line.lvl-INFO.collapsed .fold { opacity: 1; }
+  /* Collapsible WAIT bundle between PROMPT and THINK (collapses repeated wait ticks to latest only + retries) */
+  .log-wait-wrap { border-bottom: 1px solid rgba(255,255,255,.035); border-left: 2px solid rgba(251,191,36,.38); background: rgba(251,191,36,.025); }
+  .log-wait-wrap[data-rband="1"] { background: rgba(251,191,36,.04); }
+  .log-wait-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; padding: 5px 10px; cursor: pointer; user-select: none; transition: background .12s ease; }
+  .log-wait-head:hover { background: rgba(255,255,255,.04); }
+  .log-wait-head .lvl-wait { flex-shrink: 0; font-weight: 700; font-size: 10px; line-height: 15px; letter-spacing: .04em; padding: 1px 6px; border-radius: 5px; min-width: 50px; text-align: center; background: rgba(251,191,36,.13); color: #FCD34D; }
+  .log-wait-wrap.boot { border-left-color: rgba(148,163,184,.42); background: rgba(148,163,184,.025); }
+  .log-wait-wrap.boot[data-rband="1"] { background: rgba(148,163,184,.04); }
+  .log-wait-head .lvl-wait.boot { background: rgba(56,189,248,.13); color: #7DD3FC; }
+  .log-wait-head .ts { color: #64748b; font-size: 10.5px; flex-shrink: 0; }
+  .log-wait-head .rid { flex-shrink: 0; font-size: 10px; line-height: 15px; color: #94A3B8; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.03); border-radius: 5px; padding: 1px 6px; }
+  .log-wait-head .ubadge { flex-shrink: 0; font-size: 10px; font-weight: 700; line-height: 15px; padding: 1px 6px; border-radius: 5px; color: hsl(var(--uh, 200) 75% 78%); background: hsla(var(--uh, 200) 70% 55% / .14); border: 1px solid hsla(var(--uh, 200) 70% 55% / .25); }
+  .log-wait-head .wsum { color: #CBD5E1; font-size: 11.5px; flex: 1 1 200px; min-width: 0; }
+  .log-wait-body { padding-left: 18px; border-top: 1px solid rgba(255,255,255,.04); background: rgba(0,0,0,.16); }
+  .log-wait-body .log-line { border-bottom-color: rgba(255,255,255,.025); }
+  .log-load-older-wrap { display: flex; justify-content: center; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.05); background: rgba(255,255,255,.015); }
+  .log-load-older-wrap.bottom { border-bottom: 0; border-top: 1px solid rgba(255,255,255,.05); }
+  .log-load-older { height: 28px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(20,26,36,.9); color: var(--text-dim); font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+  .log-load-older:hover { color: var(--text); border-color: var(--accent, #2BA89E); background: rgba(43,168,158,.12); }
+  .log-load-older:disabled { opacity: .55; cursor: wait; }
+  .back-today-pill { height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(45,212,191,.35); background: rgba(45,212,191,.12); color: #5EEAD4; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .back-today-pill:hover { background: rgba(45,212,191,.22); }
   /* Stitched model text (reasoning / reply) — full-width block under the header line */
   .etag { display: inline-block; padding: 0 6px; border-radius: 4px; font-weight: 600; font-size: 10.5px; letter-spacing: .02em; }
   .etag-net   { background: rgba(251,146,60,.18);  color: #FDBA74; }
@@ -466,17 +586,39 @@
   .etag-up    { background: rgba(244,114,182,.16); color: #F9A8D4; }
   .etag-cut   { background: rgba(167,139,250,.18); color: #C4B5FD; }
   .etag-gone  { background: rgba(148,163,184,.18); color: #CBD5E1; }
-  .log-line.lvl-THINK .lvl { color: var(--experimental); }
-  .log-line.lvl-REPLY .lvl { color: var(--ok); }
-  .log-line.lvl-THINK .msg, .log-line.lvl-REPLY .msg { flex-basis: 100%; line-height: 1.5; }
-  .log-line.lvl-THINK .msg { color: #B9B3D6; }
-  .log-line.lvl-REPLY .msg { color: var(--text); }
+  .log-line.lvl-THINK { border-left-color: rgba(167,139,250,.68); }
+  .log-line.lvl-THINK .lvl { background: rgba(167,139,250,.15); color: #C4B5FD; }
+  .log-line.lvl-REPLY { border-left-color: rgba(52,211,153,.7); }
+  .log-line.lvl-REPLY .lvl { background: rgba(52,211,153,.14); color: #6EE7B7; }
+  .log-line.lvl-THINK .msg, .log-line.lvl-REPLY .msg { flex-basis: 100%; line-height: 1.55; padding-top: 2px; }
+  .log-line.lvl-THINK .msg { color: #C4BEE0; }
+  .log-line.lvl-REPLY .msg { color: #E5E7EB; }
   /* What was actually sent (one entry per request, not one line per message) */
-  .log-line.lvl-PROMPT .lvl { color: #5EEAD4; }
-  .log-line.lvl-PROMPT .msg { flex-basis: 100%; line-height: 1.5; color: #9FB8B3; }
-  /* Request id — click to show only that request (parallel requests interleave) */
-  .log-line .rid { flex-shrink: 0; font-size: 10.5px; color: var(--text-faint); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; cursor: pointer; }
-  .log-line .rid:hover { color: var(--text); border-color: var(--text-faint); }
+  .log-line.lvl-PROMPT { border-left-color: rgba(45,212,191,.7); }
+  .log-line.lvl-PROMPT .lvl { background: rgba(45,212,191,.14); color: #5EEAD4; }
+  .log-line.lvl-PROMPT .msg { flex-basis: 100%; line-height: 1.55; padding-top: 2px; color: #9ED3CC; }
+  /* Request id + user pill */
+  .log-line .rid { flex-shrink: 0; font-size: 10px; line-height: 15px; color: #94A3B8; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.03); border-radius: 5px; padding: 1px 6px; cursor: pointer; }
+  .log-line .rid:hover { color: var(--text); border-color: rgba(255,255,255,.22); }
+  .log-line .ubadge {
+    flex-shrink: 0; font-size: 10px; font-weight: 700; line-height: 15px; padding: 1px 6px; border-radius: 5px;
+    color: hsl(var(--uh, 200) 75% 78%); background: hsla(var(--uh, 200) 70% 55% / .14);
+    border: 1px solid hsla(var(--uh, 200) 70% 55% / .25); letter-spacing: .01em;
+  }
+  /* Live / Paused tail pill & search filter */
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
+    border: 1px solid rgba(52,211,153,.28); background: rgba(52,211,153,.10); color: #6EE7B7;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .live-pill .live-dot { width: 7px; height: 7px; border-radius: 999px; background: #34D399; box-shadow: 0 0 0 0 rgba(52,211,153,.55); animation: qpPulse 2s ease-out infinite; }
+  .live-pill.paused { border-color: rgba(251,191,36,.30); background: rgba(251,191,36,.10); color: #FCD34D; }
+  .live-pill.paused .live-dot { background: #FBBF24; animation: none; box-shadow: none; }
+  @keyframes qpPulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 70% { box-shadow: 0 0 0 6px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  #log-text-filter { min-width: 170px; max-width: 240px; flex: 1 1 170px; height: 30px; padding: 0 10px; background: var(--surface-2); font-size: 12px; }
+  #log-order, #log-rid-filter { height: 30px; padding: 0 8px; }
+  .logs-row { align-items: center; }
   /* form controls inside the tester + log toolbar: the browser's default light controls were unreadable on the dark page */
   .tester-row select, .tester-max input, #log-order { background: var(--surface-2); font-size: 13px; }
   .copyable { cursor: copy; border-radius: 4px; }
@@ -537,6 +679,35 @@
   .log-line .fold { cursor: pointer; user-select: none; }
   .log-line .fold:hover { color: var(--text); }
   .log-line.collapsed .msg { flex-basis: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
+  /* the level word (INFO / THINK / REPLY / PROMPT) folds the block too, not just the little arrow */
+  .log-line .lvl.foldlbl { cursor: pointer; user-select: none; }
+  .log-line .lvl.foldlbl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+  /* per-block "MD" button: render this one block as markdown (*action*, **bold**, "speech", `code`, lists, headings) */
+  .log-line .mdbtn { flex-shrink: 0; height: auto; min-height: 0; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--text-faint); font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: .03em; cursor: pointer; }
+  .log-line .mdbtn:hover { color: var(--text); border-color: var(--text-faint); }
+  .log-line .mdbtn.on { color: #04211F; background: var(--accent); border-color: var(--accent); }
+  .log-line .cpbtn {
+    flex-shrink: 0; height: auto; min-height: 0; padding: 0 6px; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,.11); background: rgba(255,255,255,.03);
+    color: var(--text-faint); font-size: 10px; font-weight: 600; line-height: 16px;
+    cursor: pointer; opacity: 0; transition: opacity .14s ease, color .12s ease, border-color .12s ease;
+  }
+  .log-line:hover .cpbtn, .log-line:focus-within .cpbtn, .log-line .cpbtn.done { opacity: 1; }
+  .log-line .cpbtn:hover { color: var(--text); border-color: rgba(255,255,255,.26); }
+  .log-line .cpbtn.done { color: #6EE7B7; border-color: rgba(52,211,153,.4); }
+  .log-line { --md-say: #F8FAFC; }
+  .log-line.lvl-PROMPT { --md-say: #D6F5F0; }
+  .log-line.lvl-THINK  { --md-say: #ECE9FA; }
+  .log-line.lvl-REPLY  { --md-say: #FFFFFF; }
+  .log-line .msg .md-i { font-style: italic; color: inherit; }                   /* *action* — keeps block color */
+  .log-line .msg b { font-weight: 700; color: inherit; }                          /* **bold** — keeps block color */
+  .log-line .msg .md-say { color: var(--md-say); }                                /* "speech" — brighter shade of block color */
+  .log-line .msg s { opacity: .65; }
+  .log-line .msg .md-code { font-family: var(--font-mono); font-size: .92em; background: rgba(255,255,255,.08); border-radius: 4px; padding: 0 4px; }
+  .log-line .msg .md-pre { display: block; white-space: pre-wrap; font-family: var(--font-mono); font-size: .92em; background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 4px 0; }
+  .log-line .msg .md-h { display: block; font-weight: 700; color: var(--text); margin-top: 4px; }
+  .log-line .msg .md-quote { display: block; border-left: 3px solid var(--border); padding-left: 8px; color: var(--text-dim); }
+  .log-line .msg .md-hr { display: block; border-top: 1px solid var(--border); margin: 6px 0; }
   .log-tz-note { font-size: 11px; color: var(--text-faint); }
   .logs-empty { padding: 24px; text-align: center; color: var(--text-faint); }
 
@@ -561,9 +732,9 @@
     .hop-block > .form-grid > .field > label:first-child { min-height: 36px; display: flex; align-items: flex-end; }
   }
   /* Textareas had no dark styling (only inputs/selects did), so they showed the browser's white with pale text. Low specificity on purpose: #tester-*, #limits-paste and inline styles still win. */
-  textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; color-scheme: dark; box-sizing: border-box; }
+  textarea { background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color-scheme: dark; box-sizing: border-box; transition: border-color .14s var(--ease), box-shadow .14s var(--ease); }
   textarea::placeholder { color: var(--text-faint); }
-  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea:focus { outline: none; border-color: rgba(79,209,197,.65); box-shadow: 0 0 0 3px var(--accent-glow); }
   .mono-area { width: 100%; margin-top: 8px; font-family: var(--font-mono); font-size: 11.5px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row.mt8 { margin-top: 8px; }
@@ -580,10 +751,11 @@
   .form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
   /* Quiet outline buttons: one look and one hover for all of them; the classes above only set the size. */
   .btn-secondary, .sync-btn, .sync-api-btn, .sync-item-btn, .edit-btn, .del-btn, .test-hop-btn, .clear-filters-btn, .btn-remove-hop {
-    background: transparent; border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; line-height: 1.3;
+    background: rgba(255,255,255,.02); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; line-height: 1.3;
+    transition: border-color .14s var(--ease), color .14s var(--ease), background-color .14s var(--ease);
   }
-  .btn-secondary:hover, .sync-btn:hover, .sync-api-btn:hover, .sync-api-btn.on, .sync-item-btn:hover, .edit-btn:hover, .test-hop-btn:hover, .clear-filters-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .del-btn:hover, .sync-item-btn.remove:hover, .btn-remove-hop:hover { border-color: var(--broken); color: var(--broken); }
+  .btn-secondary:hover, .sync-btn:hover, .sync-api-btn:hover, .sync-api-btn.on, .sync-item-btn:hover, .edit-btn:hover, .test-hop-btn:hover, .clear-filters-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,209,197,.07); }
+  .del-btn:hover, .sync-item-btn.remove:hover, .btn-remove-hop:hover { border-color: var(--broken); color: var(--broken); background: rgba(248,113,113,.08); }
   .sync-item-btn.add:hover { border-color: var(--free); color: var(--free); }
   .btn-secondary { border-radius: 8px; padding: 8px 14px; font-size: 13px; }
   .btn-secondary.btn-danger, .btn-secondary.btn-danger:hover { border-color: rgba(248,113,113,.3); color: var(--broken); }
@@ -651,19 +823,36 @@
   .ua-h { font: 600 12px var(--font-display); text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); margin: 0 0 8px; }
   .ua-user { font: 600 13px var(--font-display); margin: 12px 0 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .ua-user:first-child { margin-top: 0; }
-  .ua-bundle { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; font-size: 12.5px; }
+  .ua-bundle { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 12.5px; box-shadow: var(--highlight); transition: border-color .14s var(--ease); }
+  .ua-bundle:hover { border-color: var(--border-strong); }
   .ua-bundle .ua-name { font-family: var(--font-mono); font-weight: 600; }
   .ua-bundle .ua-meta { color: var(--text-faint); font-size: 11.5px; }
   .ua-bundle ol { margin: 6px 0 0; padding-left: 20px; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
   .ua-broken { color: #f59e0b; font-size: 11.5px; }
-  .ua-ev { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; align-items: baseline; }
-  .ua-ev .ua-when { color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; }
+  .ua-ev { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; padding: 7px 6px; margin: 0 -6px; border-radius: 6px; border-bottom: 1px solid var(--border); font-size: 12px; align-items: baseline; transition: background-color .12s var(--ease); }
+  .ua-ev:hover { background: rgba(255,255,255,.025); }
+  .ua-ev .ua-when { color: var(--text-faint); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11px; }
   .ua-ev .ua-act { font-weight: 600; }
   .ua-ev .ua-act.create { color: var(--ok); } .ua-ev .ua-act.update { color: var(--accent); } .ua-ev .ua-act.delete { color: var(--broken); }
   .ua-ev .ua-detail { grid-column: 1 / -1; color: var(--text-dim); font-family: var(--font-mono); font-size: 11.5px; overflow-wrap: anywhere; }
   .variant-line { font-size: 12px; color: var(--text-dim); margin: 6px 0 2px; }
   .empty-note { color: var(--text-faint); font-size: 12.5px; padding: 14px 16px; }
-  .empty-note.big { background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; padding: 18px; }
+  .empty-note.big { background: rgba(255,255,255,.015); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 24px 20px; text-align: center; }
+  @media (max-width: 640px) {
+    #dashboard { padding: 0 12px 64px; }
+    header.top { margin: 0 -12px 18px; padding: 11px 12px; gap: 8px 10px; }
+    .brand-sub { display: none; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat { padding: 12px; }
+    .stat .n { font-size: 21px; }
+    .provider-group-head { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+    .model-cards { padding: 12px; }
+    .model-meta-row { grid-template-columns: 88px minmax(0, 1fr); }
+    .usage-row { flex-direction: column; gap: 2px; }
+    .usage-row .k { max-width: 100%; }
+    .usage-row .v { text-align: left; }
+    .login-card { padding: 26px 20px; border-radius: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -875,6 +1064,8 @@
         </select>
         <label class="log-auto-label" title="Put each request's lines together in one collapsible chunk, ordered by when the request started"><input type="checkbox" id="log-group"> Group by request</label>
         <input type="text" id="log-rid-filter" placeholder="request #id" aria-label="Show one request" title="Show only one request's lines. Click any #id in the log to fill this in.">
+        <input type="text" id="log-text-filter" placeholder="search logs (press /)" aria-label="Search visible log lines" title="Filter loaded log lines by text, user, #id, or level. Press / to focus, Esc to clear.">
+        <button type="button" class="log-live-pill" id="log-live-pill" title="Following the latest line"><span class="dot"></span><span>Live</span></button>
         <label class="log-auto-label"><input type="checkbox" id="log-auto-refresh" checked> Auto-refresh (5s)</label>
         <span class="log-tz-note" id="log-tz-note"></span>
       </div>
@@ -2339,11 +2530,23 @@
   })();
 
   const LOG_FOLDABLE = new Set(['THINK', 'REPLY', 'PROMPT']);
+  const LOG_FOLD_SIMPLE = new Set(['INFO']);
+  const LOG_MD = new Set(['THINK', 'REPLY', 'PROMPT']);
+  const logMd = new Set();
+  const logMsgByKey = new Map();
+  const logWaitOpen = new Set();
+  let lastWaitBundleKeys = [];
+  let currentLogText = '';
+  let lastBandRid = '', lastBandVal = 0;
+  const USER_HUES = { Q: 192, user1: 42, user2: 235, user3: 152, user4: 24 };
+  function userHue(name) {
+    if (Object.prototype.hasOwnProperty.call(USER_HUES, name)) return USER_HUES[name];
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return h % 360;
+  }
   const logKey = l => `${l.rid || ''}|${l.level}|${l.ts}`;
   // <arrange-logs>
-  // logs arrive oldest-first. Returns the display items: single lines, or (grouped) one chunk per request id.
-  // Chunks are placed by when their request STARTED; the lines inside a chunk always stay in time order.
-  // Lines with no request id stay as single lines at their own time.
   function arrangeLogs(logs, order, group) {
     let items;
     if (!group) items = logs.map(l => ({ kind: 'line', l }));
@@ -2359,45 +2562,234 @@
     return order === 'desc' ? items.reverse() : items;
   }
   // </arrange-logs>
+  function mdInline(s) {
+    const codes = [];
+    s = s.replace(/`([^`\n]+)`/g, (m, c) => { codes.push(c); return '\u0001' + (codes.length - 1) + '\u0001'; });
+    s = s.replace(/\*\*\*([^\*\n]+?)\*\*\*/g, '<b><i class="md-i">$1</i></b>')
+         .replace(/\*\*([^\*\n]+?)\*\*/g, '<b>$1</b>')
+         .replace(/(^|[^\w*])\*(?!\s)([^\*\n]*?[^\*\s])\*(?![\w*])/g, '$1<i class="md-i">$2</i>')
+         .replace(/~~([^~\n]+?)~~/g, '<s>$1</s>');
+    s = s.replace(/&quot;([^\n]*?)&quot;/g, '<span class="md-say">&quot;$1&quot;</span>')
+         .replace(/\u201c([^\n\u201d]*?)\u201d/g, '<span class="md-say">\u201c$1\u201d</span>');
+    return s.replace(/\u0001(\d+)\u0001/g, (m, i) => `<code class="md-code">${codes[i]}</code>`);
+  }
+  function mdInlineSafe(s) {
+    const out = mdInline(s), stack = [], re = /<(\/?)(span|i|b|s|code)\b[^>]*>/g;
+    let m;
+    while ((m = re.exec(out))) { if (!m[1]) stack.push(m[2]); else if (stack.pop() !== m[2]) return s; }
+    return stack.length ? s : out;
+  }
+  function mdRender(escaped) {
+    const parts = []; let fence = null, m;
+    const pre = () => ({ block: true, html: `<span class="md-pre">${fence.join('\n')}</span>` });
+    for (const line of escaped.split('\n')) {
+      if (/^\s*```/.test(line)) { if (fence === null) fence = []; else { parts.push(pre()); fence = null; } continue; }
+      if (fence !== null) { fence.push(line); continue; }
+      if ((m = line.match(/^#{1,6}\s+(.*)$/))) parts.push({ block: true, html: `<span class="md-h">${mdInlineSafe(m[1])}</span>` });
+      else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) parts.push({ block: true, html: '<span class="md-hr"></span>' });
+      else if ((m = line.match(/^&gt;\s?(.*)$/))) parts.push({ block: true, html: `<span class="md-quote">${mdInlineSafe(m[1])}</span>` });
+      else if ((m = line.match(/^(\s*)[-*+]\s+(.*)$/))) parts.push({ html: `${m[1]}\u2022 ${mdInlineSafe(m[2])}` });
+      else parts.push({ html: mdInlineSafe(line) });
+    }
+    if (fence !== null) parts.push(pre());
+    let res = '';
+    parts.forEach((p, i) => { res += p.html; if (!p.block && i + 1 < parts.length && !parts[i + 1].block) res += '\n'; });
+    return res;
+  }
   function logLineHtml(l) {
-    const foldable = LOG_FOLDABLE.has(l.level), key = logKey(l), secSt = !foldable ? 'open' : logGroup ? (logCollapsed.has('e:' + key) ? 'collapsed' : 'open') : logSecState('e:' + key), isCollapsed = secSt === 'collapsed', isPeek = secSt === 'peek';
-    const msg = String(l.msg == null ? '' : l.msg);
-    const body = isCollapsed ? escapeHtml(msg.replace(/\s+/g, ' ').slice(0, 140) + (msg.length > 140 ? '…' : '')) : tagifyLogMsg(escapeHtml(msg));
-    return `<div class="log-line lvl-${escapeHtml(l.level)}${isCollapsed ? ' collapsed' : ''}${isPeek ? ' peek' : ''}" data-sec="${foldable ? '1' : ''}"><span class="ts" title="${escapeHtml(l.ts)} (UTC)">${escapeHtml(fmtLogTs(l.ts))}</span>${foldable ? `<span class="fold caret" data-fold="${escapeHtml(key)}" title="${isPeek ? 'Older entry: showing a preview. Click to open it' : 'Fold / unfold'}">${isCollapsed || isPeek ? '▸' : '▾'}</span>` : ''}<span class="lvl">${escapeHtml(l.level)}</span>${l.rid ? `<span class="rid" data-rid="${escapeHtml(l.rid)}" title="Show only this request">#${escapeHtml(l.rid)}</span>` : ''}<span class="msg">${body}</span></div>`;
+    const sectioned = LOG_FOLDABLE.has(l.level), simple = LOG_FOLD_SIMPLE.has(l.level), foldable = sectioned || simple;
+    const key = logKey(l), ek = 'e:' + key;
+    const secSt = !foldable ? 'open' : (simple || logGroup) ? (logCollapsed.has(ek) ? 'collapsed' : 'open') : logSecState(ek), isCollapsed = secSt === 'collapsed', isPeek = secSt === 'peek';
+    const rawMsg = String(l.msg == null ? '' : l.msg);
+    logMsgByKey.set(key, rawMsg);
+    const dupPrefix = l.user ? `[${l.user}] ` : '';
+    const msg = dupPrefix && rawMsg.startsWith(dupPrefix) ? rawMsg.slice(dupPrefix.length) : rawMsg;
+    if (l.rid) {
+      if (l.rid !== lastBandRid) { lastBandRid = l.rid; lastBandVal = 1 - lastBandVal; }
+    } else { lastBandRid = ''; }
+    const rbandAttr = l.rid ? ` data-rband="${lastBandVal}"` : '';
+    const mdOn = LOG_MD.has(l.level) && !isCollapsed && logMd.has(ek);
+    const body = isCollapsed ? escapeHtml(msg.replace(/\s+/g, ' ').slice(0, 140) + (msg.length > 140 ? '…' : '')) : tagifyLogMsg(mdOn ? mdRender(escapeHtml(msg)) : escapeHtml(msg));
+    const fa = foldable ? ` data-fold="${escapeHtml(key)}"${simple ? ' data-simple="1"' : ''}` : '';
+    const userBadge = l.user ? `<span class="ubadge" style="--uh:${userHue(l.user)}" title="User: ${escapeHtml(l.user)}">${escapeHtml(l.user)}</span>` : '';
+    const mdBtn = LOG_MD.has(l.level) && !isCollapsed ? `<button type="button" class="mdbtn${mdOn ? ' on' : ''}" data-md="${escapeHtml(key)}" title="${mdOn ? 'Showing as markdown — click for raw text' : 'Show this block as markdown'}">MD</button>` : '';
+    const cpBtn = LOG_MD.has(l.level) && !isCollapsed ? `<button type="button" class="cpbtn" data-cp="${escapeHtml(key)}" title="Copy raw block text">Copy</button>` : '';
+    return `<div class="log-line lvl-${escapeHtml(l.level)}${isCollapsed ? ' collapsed' : ''}${isPeek ? ' peek' : ''}" data-sec="${sectioned ? '1' : ''}"${rbandAttr}><span class="ts" title="${escapeHtml(l.ts)} (UTC)">${escapeHtml(fmtLogTs(l.ts))}</span>${foldable ? `<span class="fold caret"${fa} title="${isPeek ? 'Older entry: showing a preview. Click to open it' : 'Fold / unfold'}">${isCollapsed || isPeek ? '▸' : '▾'}</span>` : ''}<span class="lvl${foldable ? ' foldlbl' : ''}"${fa}${foldable ? ' title="Fold / unfold"' : ''}>${escapeHtml(l.level)}</span>${l.rid ? `<span class="rid" data-rid="${escapeHtml(l.rid)}" title="Show only this request">#${escapeHtml(l.rid)}</span>` : ''}${userBadge}${mdBtn}${cpBtn}<span class="msg">${body}</span></div>`;
+  }
+  const WAIT_TICK_RE = /⏳\s*still waiting for\s+(.+?)\s+to start answering\s+[—-]\s+(.+?)\s+and no output yet/;
+  const KEEP_ALIVE_RE = /sending keep-alive pings to the client/;
+  const PATIENCE_RE = /^\[patience\]/;
+  const RETRY_WARN_RE = /attempt\s+\d+\/\d+\s+failed after|retrying in\s+\d+ms/;
+  function isWaitNoiseLine(l) {
+    if (!l || !l.msg) return false;
+    if (l._waitElapsed || l._keepAlive) return true;
+    const m = String(l.msg);
+    if (l.level === 'INFO') return WAIT_TICK_RE.test(m) || KEEP_ALIVE_RE.test(m) || PATIENCE_RE.test(m);
+    if (l.level === 'WARN') return RETRY_WARN_RE.test(m);
+    return false;
+  }
+  function collapseWaitTicks(lines) {
+    const out = []; let i = 0;
+    while (i < lines.length) {
+      const l = lines[i], msg = String(l.msg || '');
+      const isTickOrKa = l.rid && l.level === 'INFO' && (WAIT_TICK_RE.test(msg) || KEEP_ALIVE_RE.test(msg));
+      if (!isTickOrKa) { out.push(l); i++; continue; }
+      let j = i, lastTick = null, keepAlive = false, count = 0;
+      while (j < lines.length) {
+        const c = lines[j], cm = String(c.msg || '');
+        if (c.rid === l.rid && c.level === 'INFO' && (WAIT_TICK_RE.test(cm) || KEEP_ALIVE_RE.test(cm))) {
+          count++;
+          if (WAIT_TICK_RE.test(cm)) lastTick = c;
+          if (KEEP_ALIVE_RE.test(cm)) keepAlive = true;
+          j++;
+        } else break;
+      }
+      if (count === 1 && !keepAlive) out.push(l);
+      else if (lastTick) {
+        const lm = String(lastTick.msg || '').match(WAIT_TICK_RE);
+        const hop = lm ? lm[1] : '', elapsed = lm ? lm[2] : '';
+        const prefix = lastTick.user ? `[${lastTick.user}] ` : '';
+        out.push({ ...lastTick, _waitElapsed: elapsed, _keepAlive: keepAlive, msg: `${prefix}⏳ waited ${elapsed}${hop ? ` on ${hop}` : ''}${keepAlive ? ' · keep-alive' : ''}` });
+      } else out.push(lines[j - 1]);
+      i = j;
+    }
+    return out;
+  }
+  function bundleWaitLines(lines) {
+    const compacted = collapseWaitTicks(lines), out = []; let i = 0;
+    while (i < compacted.length) {
+      const l = compacted[i];
+      if (!l.rid || !isWaitNoiseLine(l)) { out.push({ kind: 'line', l }); i++; continue; }
+      let j = i;
+      while (j < compacted.length && compacted[j].rid === l.rid && isWaitNoiseLine(compacted[j])) j++;
+      const run = compacted.slice(i, j);
+      const hasTickOrRetry = run.some(x => x._waitElapsed || WAIT_TICK_RE.test(String(x.msg || '')) || x.level === 'WARN');
+      if (run.length >= 2 && hasTickOrRetry) {
+        let lastElapsed = '', retries = 0, lastCode = '', keepAlive = false, user = '';
+        for (const x of run) {
+          if (x.user) user = x.user;
+          if (x._waitElapsed) lastElapsed = x._waitElapsed;
+          else { const tm = String(x.msg || '').match(WAIT_TICK_RE); if (tm) lastElapsed = tm[2]; }
+          if (x._keepAlive || KEEP_ALIVE_RE.test(String(x.msg || ''))) keepAlive = true;
+          if (x.level === 'WARN') {
+            retries++;
+            const hm = String(x.msg || '').match(/HTTP\s+(\d{3})/);
+            const tagm = String(x.msg || '').match(/^\[([A-Z0-9_]+)\]/);
+            lastCode = hm ? `HTTP ${hm[1]}` : (tagm ? tagm[1] : '');
+          }
+        }
+        const parts = [];
+        if (lastElapsed) parts.push(`waited ${lastElapsed}`);
+        if (retries) parts.push(`${retries} retr${retries === 1 ? 'y' : 'ies'}${lastCode ? ` (${lastCode})` : ''}`);
+        if (keepAlive) parts.push('keep-alive');
+        const key = `w:${l.rid}:${l.ts}`;
+        out.push({ kind: 'wait', key, rid: l.rid, user: user || l.user || '', ts: l.ts, lines: run, summary: parts.join(' · ') || `${run.length} wait events` });
+      } else { for (const x of run) out.push({ kind: 'line', l: x }); }
+      i = j;
+    }
+    return out;
+  }
+  const BOOT_LINE_RE = /^(?:GitHub sync|GITHUB_TOKEN\/GITHUB_REPO|\[usage-state\] restored|Proxy running on port|Server clock:|OpenRouter keys loaded:|Literouter keys loaded:|Model presets loaded:|Could not load .*model-presets\.json)/;
+  function isBootLine(l) {
+    return !!l && !l.rid && !l.user && (l.level === 'INFO' || l.level === 'WARN') && BOOT_LINE_RE.test(String(l.msg || ''));
+  }
+  function bundleBootLines(items) {
+    const out = []; let i = 0;
+    while (i < items.length) {
+      const it = items[i];
+      if (it.kind !== 'line' || !isBootLine(it.l)) { out.push(it); i++; continue; }
+      let j = i;
+      while (j < items.length && items[j].kind === 'line' && isBootLine(items[j].l)) j++;
+      const run = items.slice(i, j).map(x => x.l);
+      if (run.length >= 2) {
+        let port = '', mode = '', orKeys = '', lrKeys = '';
+        for (const x of run) {
+          const m = String(x.msg || '');
+          const pm = m.match(/Proxy running on port\s+(\d+)\s+[—-]\s+mode:\s*(\S+)/); if (pm) { port = pm[1]; mode = pm[2]; }
+          const om = m.match(/OpenRouter keys loaded:\s*(\d+)/); if (om) orKeys = om[1];
+          const lm = m.match(/Literouter keys loaded:\s*(\d+)/); if (lm) lrKeys = lm[1];
+        }
+        const parts = ['Server started'];
+        if (port) parts.push(`port ${port}`);
+        if (mode) parts.push(mode);
+        if (orKeys || lrKeys) parts.push(`${orKeys ? `OR:${orKeys}` : ''}${orKeys && lrKeys ? ' ' : ''}${lrKeys ? `LR:${lrKeys}` : ''}`);
+        out.push({ kind: 'boot', key: `b:${run[0].ts}`, ts: run[0].ts, lines: run, summary: `${parts.join(' · ')} (${run.length} lines)` });
+      } else out.push(it);
+      i = j;
+    }
+    return out;
+  }
+  function logBootHtml(b) {
+    lastWaitBundleKeys.push(b.key);
+    const open = logWaitOpen.has(b.key);
+    return `<div class="log-wait-wrap boot"><div class="log-wait-head" data-wid="${escapeHtml(b.key)}" title="Show / hide startup lines"><span class="caret">${open ? '▾' : '▸'}</span><span class="ts" title="${escapeHtml(b.ts)} (UTC)">${escapeHtml(fmtLogTs(b.ts))}</span><span class="lvl-wait boot">BOOT</span><span class="wsum">${escapeHtml(b.summary)}</span></div>${open ? `<div class="log-wait-body">${b.lines.map(logLineHtml).join('')}</div>` : ''}</div>`;
+  }
+  function logWaitHtml(w) {
+    lastWaitBundleKeys.push(w.key);
+    const open = logWaitOpen.has(w.key);
+    if (w.rid) { if (w.rid !== lastBandRid) { lastBandRid = w.rid; lastBandVal = 1 - lastBandVal; } }
+    const rbandAttr = w.rid ? ` data-rband="${lastBandVal}"` : '';
+    const userBadge = w.user ? `<span class="ubadge" style="--uh:${userHue(w.user)}" title="User: ${escapeHtml(w.user)}">${escapeHtml(w.user)}</span>` : '';
+    return `<div class="log-wait-wrap"${rbandAttr}><div class="log-wait-head" data-wid="${escapeHtml(w.key)}" title="Show / hide wait &amp; retry steps"><span class="caret">${open ? '▾' : '▸'}</span><span class="ts" title="${escapeHtml(w.ts)} (UTC)">${escapeHtml(fmtLogTs(w.ts))}</span><span class="lvl-wait">WAIT</span>${w.rid ? `<span class="rid" data-rid="${escapeHtml(w.rid)}" title="Show only this request">#${escapeHtml(w.rid)}</span>` : ''}${userBadge}<span class="wsum">⏳ ${escapeHtml(w.summary)}</span></div>${open ? `<div class="log-wait-body">${w.lines.map(logLineHtml).join('')}</div>` : ''}</div>`;
   }
   function logGroupHtml(g) {
     const st = logSecState('g:' + g.rid), open = st !== 'collapsed', peek = st === 'peek';
     const badges = ['ERROR', 'WARN', 'PROMPT', 'THINK', 'REPLY', 'INFO'].filter(k => g.counts[k]).map(k => `<span class="gbadge lvl-${k}">${k} ${g.counts[k]}</span>`).join('');
-    return `<div class="log-group" data-sec="1"><div class="log-group-head" data-gid="${escapeHtml(g.rid)}" title="${peek ? 'Older request: showing a preview. Click to open it' : 'Fold / unfold this request'}"><span class="caret">${open && !peek ? '▾' : '▸'}</span><span class="gid">#${escapeHtml(g.rid)}</span><span class="gmeta">${escapeHtml(fmtLogTs(g.first))} · ${g.lines.length} line${g.lines.length === 1 ? '' : 's'}</span>${badges}</div>${open ? (peek ? `<div class="log-peek">${g.lines.map(logLineHtml).join('')}</div>` : g.lines.map(logLineHtml).join('')) : ''}</div>`;
+    const inner = bundleWaitLines(g.lines).map(it => it.kind === 'wait' ? logWaitHtml(it) : logLineHtml(it.l)).join('');
+    return `<div class="log-group" data-sec="1"><div class="log-group-head" data-gid="${escapeHtml(g.rid)}" title="${peek ? 'Older request: showing a preview. Click to open it' : 'Fold / unfold this request'}"><span class="caret">${open && !peek ? '▾' : '▸'}</span><span class="gid">#${escapeHtml(g.rid)}</span><span class="gmeta">${escapeHtml(fmtLogTs(g.first))} · ${g.lines.length} line${g.lines.length === 1 ? '' : 's'}</span>${badges}</div>${open ? (peek ? `<div class="log-peek">${inner}</div>` : inner) : ''}</div>`;
   }
-
+  function syncLogEndState() {
+    const view = $('#logs-view'), endBtn = $('#log-jump-end'), pill = $('#log-live-pill'), cb = $('#log-auto-refresh');
+    if (!view) return;
+    const atEnd = view.scrollHeight <= view.clientHeight + 4
+      || (logOrder === 'asc' ? (view.scrollHeight - view.scrollTop - view.clientHeight <= 24) : (view.scrollTop <= 24));
+    if (endBtn) endBtn.classList.toggle('at-end', atEnd);
+    if (pill) {
+      const autoOn = cb ? cb.checked : true;
+      const isLive = autoOn && atEnd;
+      pill.classList.toggle('paused', !isLive);
+      const label = pill.querySelector('span:last-child');
+      if (label) label.textContent = !autoOn ? 'Paused' : (atEnd ? 'Live' : 'Scrolled');
+      pill.title = isLive ? 'Following the latest line' : 'Click to jump back to the latest line';
+    }
+  }
+  function logMatchesText(l, q) {
+    if (!q) return true;
+    const s = q.toLowerCase();
+    return (l.msg && String(l.msg).toLowerCase().includes(s))
+      || (l.user && String(l.user).toLowerCase().includes(s))
+      || (l.rid && String(l.rid).toLowerCase().includes(s))
+      || (l.level && String(l.level).toLowerCase().includes(s));
+  }
   function renderLogs(res, force, keepScroll) {
     lastLogRes = res;
-    $('#log-count').textContent = `${res.logs.length} of ${res.total} (cap ${res.capacity})`;
-    // With auto-refresh on by default, don't rebuild the list (and lose a text
-    // selection / scroll position) when nothing has changed. Live THINK/REPLY
-    // entries grow in place, so the total text length is part of the signature.
-    const sig = `${res.logs.length}|${res.total}|${res.logs.length ? res.logs[res.logs.length - 1].ts : ''}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
-    if (!force && sig === lastLogSig) return;
+    const q = currentLogText.trim();
+    const visibleLogs = q ? res.logs.filter(l => logMatchesText(l, q)) : res.logs;
+    $('#log-count').textContent = q
+      ? `${visibleLogs.length} matching (${res.logs.length} of ${res.total}, cap ${res.capacity})`
+      : `${res.logs.length} of ${res.total} (cap ${res.capacity})`;
+    const sig = `${q}|${visibleLogs.length}|${res.total}|${res.logs.length ? res.logs[res.logs.length - 1].ts : ''}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
+    if (!force && sig === lastLogSig) { syncLogEndState(); return; }
     lastLogSig = sig;
-    if (!res.logs.length) {
-      $('#logs-view').innerHTML = '<div class="logs-empty">No log lines yet — they\'ll show up here as requests come in.</div>';
-      return;
+    if (!visibleLogs.length) {
+      $('#logs-view').innerHTML = q ? '<div class="logs-empty">No loaded log lines match that search.</div>' : '<div class="logs-empty">No log lines yet — they\'ll show up here as requests come in.</div>';
+      syncLogEndState(); return;
     }
     const view = $('#logs-view');
-    // Only force-scroll if the viewer was already at (or near) the end where new
-    // lines appear (bottom when oldest-first, top when newest-first) — if someone's
-    // scrolled away to read older entries, an auto-refresh shouldn't yank them.
     const wasNearBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 40;
     {
       const keys = [];
-      if (logGroup) { const seen = new Set(); for (const l of res.logs) if (l.rid && !seen.has(l.rid)) { seen.add(l.rid); keys.push('g:' + l.rid); } }
-      else for (const l of res.logs) if (LOG_FOLDABLE.has(l.level)) keys.push('e:' + logKey(l));
-      logRecentSec = new Set(keys.slice(-LOG_RECENT_OPEN));   // logs arrive oldest-first, so the tail is the newest
+      if (logGroup) { const seen = new Set(); for (const l of visibleLogs) if (l.rid && !seen.has(l.rid)) { seen.add(l.rid); keys.push('g:' + l.rid); } }
+      else for (const l of visibleLogs) if (LOG_FOLDABLE.has(l.level)) keys.push('e:' + logKey(l));
+      logRecentSec = new Set(keys.slice(-LOG_RECENT_OPEN));
     }
-    view.innerHTML = arrangeLogs(res.logs, logOrder, logGroup).map(it => it.kind === 'group' ? logGroupHtml(it) : logLineHtml(it.l)).join('');
+    logMsgByKey.clear(); lastWaitBundleKeys = []; lastBandRid = ''; lastBandVal = 0;
+    const arranged = arrangeLogs(visibleLogs, logOrder, logGroup);
+    const items = bundleBootLines(logGroup ? arranged : arranged.flatMap(it => it.kind === 'line' ? bundleWaitLines([it.l]) : [it]));
+    view.innerHTML = items.map(it => it.kind === 'group' ? logGroupHtml(it) : it.kind === 'wait' ? logWaitHtml(it) : it.kind === 'boot' ? logBootHtml(it) : logLineHtml(it.l)).join('');
     if (!keepScroll && logOrder === 'asc' && wasNearBottom) view.scrollTop = view.scrollHeight;
     if (!keepScroll && logOrder === 'desc' && view.scrollTop < 40) view.scrollTop = 0;
+    syncLogEndState();
   }
   const rerenderLogs = () => { if (lastLogRes) renderLogs(lastLogRes, true, true); };
   function syncLogChips() {
@@ -2436,10 +2828,10 @@
   $('#log-group').addEventListener('change', e => { logGroup = e.target.checked; rerenderLogs(); });
   $('#log-collapse-btn').addEventListener('click', () => {
     if (!lastLogRes) return;
-    for (const l of lastLogRes.logs) { if (logGroup && l.rid) logCollapsed.add('g:' + l.rid); if (LOG_FOLDABLE.has(l.level)) logCollapsed.add('e:' + logKey(l)); }
+    logWaitOpen.clear(); for (const l of lastLogRes.logs) { if (logGroup && l.rid) logCollapsed.add('g:' + l.rid); if (LOG_FOLDABLE.has(l.level) || LOG_FOLD_SIMPLE.has(l.level)) logCollapsed.add('e:' + logKey(l)); }
     rerenderLogs();
   });
-  $('#log-expand-btn').addEventListener('click', () => { logCollapsed.clear(); if (lastLogRes) for (const l of lastLogRes.logs) { if (l.rid) logOpenFull.add('g:' + l.rid); if (LOG_FOLDABLE.has(l.level)) logOpenFull.add('e:' + logKey(l)); } rerenderLogs(); });
+  $('#log-expand-btn').addEventListener('click', () => { logCollapsed.clear(); for (const wk of lastWaitBundleKeys) logWaitOpen.add(wk); if (lastLogRes) for (const l of lastLogRes.logs) { if (l.rid) logOpenFull.add('g:' + l.rid); if (LOG_FOLDABLE.has(l.level)) logOpenFull.add('e:' + logKey(l)); } rerenderLogs(); });
   // Jump arrows: the latest line, and previous / next section (a request chunk when grouped, otherwise a THINK / REPLY / PROMPT block).
   (function () {
     const view = $('#logs-view');
@@ -2447,6 +2839,11 @@
     const scrollTo = (top) => { if (view.scrollTo) view.scrollTo({ top, behavior: 'smooth' }); else view.scrollTop = top; };
     const topOf = el => el.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop;
     $('#log-jump-end').addEventListener('click', () => { scrollTo(logOrder === 'asc' ? view.scrollHeight : 0); });
+    view.addEventListener('scroll', syncLogEndState, { passive: true });
+    const livePill = $('#log-live-pill'); if (livePill) livePill.addEventListener('click', () => { scrollTo(logOrder === 'asc' ? view.scrollHeight : 0); syncLogEndState(); });
+    const autoCb = $('#log-auto-refresh'); if (autoCb) autoCb.addEventListener('change', syncLogEndState);
+    const txtFilter = $('#log-text-filter'); if (txtFilter) txtFilter.addEventListener('input', e => { currentLogText = e.target.value; rerenderLogs(); });
+    document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || '')) { const tf = $('#log-text-filter'); if (tf && tf.offsetParent !== null) { e.preventDefault(); tf.focus(); tf.select(); } } else if (e.key === 'Escape' && document.activeElement && document.activeElement.id === 'log-text-filter') { document.activeElement.value = ''; currentLogText = ''; rerenderLogs(); document.activeElement.blur(); } });
     $('#log-jump-next').addEventListener('click', () => {
       const y = view.scrollTop + 4, nxt = secs().map(topOf).find(t => t > y + 2);
       scrollTo(nxt != null ? nxt : view.scrollHeight);
@@ -2472,8 +2869,19 @@
   });
   $('#log-rid-filter').addEventListener('input', e => { currentLogRid = e.target.value.replace(/^#/, '').trim(); loadLogs(true); });
   $('#logs-view').addEventListener('click', e => {
-    const fold = e.target.closest && e.target.closest('.fold');
-    if (fold) { const k = 'e:' + fold.dataset.fold; if (logGroup) { if (logCollapsed.has(k)) logCollapsed.delete(k); else logCollapsed.add(k); } else logSecToggle(k); rerenderLogs(); return; }
+    const wh = e.target.closest && e.target.closest('.log-wait-head');
+    if (wh && !e.target.closest('.rid')) { const wk = wh.dataset.wid; if (logWaitOpen.has(wk)) logWaitOpen.delete(wk); else logWaitOpen.add(wk); rerenderLogs(); return; }
+    const mdb = e.target.closest && e.target.closest('.mdbtn');
+    if (mdb) { const mk = 'e:' + mdb.dataset.md; if (logMd.has(mk)) logMd.delete(mk); else logMd.add(mk); rerenderLogs(); return; }
+    const cpb = e.target.closest && e.target.closest('.cpbtn');
+    if (cpb) {
+      const raw = logMsgByKey.get(cpb.dataset.cp) || '';
+      const markDone = () => { cpb.textContent = 'Copied'; cpb.classList.add('done'); setTimeout(() => { cpb.textContent = 'Copy'; cpb.classList.remove('done'); }, 1200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(raw).then(markDone, () => {});
+      return;
+    }
+    const fold = e.target.closest && e.target.closest('.fold, .foldlbl');
+    if (fold) { const k = 'e:' + fold.dataset.fold; if (fold.dataset.simple || logGroup) { if (logCollapsed.has(k)) logCollapsed.delete(k); else logCollapsed.add(k); } else logSecToggle(k); rerenderLogs(); return; }
     const peekLine = e.target.closest && e.target.closest('.log-line.peek');
     if (peekLine && !e.target.closest('.rid') && peekLine.querySelector('.fold')) { logSecToggle('e:' + peekLine.querySelector('.fold').dataset.fold); rerenderLogs(); return; }
     const head = e.target.closest && e.target.closest('.log-group-head');

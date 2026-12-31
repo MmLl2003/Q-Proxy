@@ -1481,8 +1481,10 @@
     const derived = [];
     if (rpm > 0) derived.push({ unit: 'requests', amount: rpm, reset: 'per-minute' });
     if (tpm > 0) derived.push({ unit: 'tokens-total', amount: tpm, reset: 'per-minute' });
+    const orPool = pc.provider === 'openrouter' ? (lastKeyPools || []).find(x => x.id === 'openrouter') : null;
+    const orTotal = (orPool && orPool.keys && orPool.keys.length ? orPool.keys.length : 5) * (orPool && orPool.cap ? orPool.cap : 50);
     if (rpd > 0) derived.push({ unit: 'requests', amount: rpd, reset: 'per-day' });
-    else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: 50, reset: 'per-day' });
+    else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: orTotal, reset: 'per-day' });
     const allRules = rules.length ? rules : derived;
     const effectiveMaxPrompt = (contextLimit && tpm > 0) ? Math.min(contextLimit, tpm) : (contextLimit || (tpm > 0 ? tpm : null));
     let tier = 'budgeted', binding = '';
@@ -1714,7 +1716,11 @@
       if (!bits.length) bits.push('none set — not tracked (Edit to add RPM / TPM / RPD)');
       if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
     } else if (hop.provider === 'openrouter') {
-      // Countdown banner above the section + the "0 / 50" pool meter below already show both count and reset time.
+      const p = (lastKeyPools || []).find(x => x.id === 'openrouter');
+      if (p && p.keys && p.keys.length) {
+        const cur = p.keys[p.active] || p.keys[0];
+        bits.push(`${cur.used} / ${cur.cap} (${cur.envName}) · ${p.keys.length} keys (${p.keys.length * cur.cap}/day total)`);
+      }
       if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens`);
     } else if (hop.tpmLimit) {
       bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);

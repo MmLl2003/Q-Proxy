@@ -2633,8 +2633,9 @@ function classifyHop(pc, sampleTokens = 8000) {
   const derived = [];
   if (l.rpm > 0) derived.push({ unit: 'requests', amount: l.rpm, reset: 'per-minute', scope: 'this-account' });
   if (l.tpm > 0) derived.push({ unit: 'tokens-total', amount: l.tpm, reset: 'per-minute', scope: 'this-account' });
+  const openrouterPoolTotal = (typeof OPENROUTER_KEYS !== 'undefined' && OPENROUTER_KEYS.length ? OPENROUTER_KEYS.length : 1) * (typeof OPENROUTER_DAILY_CAP === 'number' ? OPENROUTER_DAILY_CAP : 50);
   if (l.rpd > 0) derived.push({ unit: 'requests', amount: l.rpd, reset: 'per-day', scope: pc.provider === 'openrouter' ? 'this-account' : 'this-model' });
-  else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: (typeof OPENROUTER_DAILY_CAP === 'number' ? OPENROUTER_DAILY_CAP : 50), reset: 'per-day', scope: 'this-account' });
+  else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: openrouterPoolTotal, reset: 'per-day', scope: 'all-keys' });
   if (contextLimit) derived.push({ unit: 'context-max', amount: contextLimit, reset: 'none', scope: 'this-model' });
   const allRules = rules.length ? rules : derived;
   const effectiveMaxPrompt = (contextLimit && l.tpm > 0) ? Math.min(contextLimit, l.tpm) : (contextLimit || (l.tpm > 0 ? l.tpm : null));

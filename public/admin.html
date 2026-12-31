@@ -689,6 +689,8 @@
   /* the level word (INFO / THINK / REPLY / PROMPT) folds the block too, not just the little arrow */
   .log-line .lvl.foldlbl { cursor: pointer; user-select: none; }
   .log-line .lvl.foldlbl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .log-line.no-fold .fold { display: none; }
+  .log-line.no-fold .lvl.foldlbl { cursor: default; text-decoration: none !important; }
   /* per-block "MD" button: render this one block as markdown (*action*, **bold**, "speech", `code`, lists, headings) */
   .log-line .mdbtn { flex-shrink: 0; height: auto; min-height: 0; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--text-faint); font-size: 10px; font-weight: 700; line-height: 16px; letter-spacing: .03em; cursor: pointer; }
   .log-line .mdbtn:hover { color: var(--text); border-color: var(--text-faint); }
@@ -3103,6 +3105,7 @@
         const frag = document.createElement('template');
         frag.innerHTML = res.logs.slice(lastLogCount).map(logLineHtml).join('');
         view.appendChild(frag.content);
+        syncSimpleFoldArrows(view);
         lastLogPrefixSig = `${res.logs.length}|${res.logs[res.logs.length - 1].ts}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
         lastLogCount = res.logs.length;
         if (!keepScroll && wasNearBottom) view.scrollTop = view.scrollHeight;
@@ -3127,12 +3130,29 @@
       rowsHtml = items.map(it => it.kind === 'wait' ? logWaitHtml(it) : it.kind === 'boot' ? logBootHtml(it) : it.kind === 'admin' ? logAdminHtml(it) : logLineHtml(it.l)).join('');
     }
     view.innerHTML = logOrder === 'desc' ? (rowsHtml + olderHtml) : (olderHtml + rowsHtml);
+    syncSimpleFoldArrows(view);
     lastLogPrefixSig = `${res.logs.length}|${res.logs[res.logs.length - 1].ts}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
     lastLogCount = res.logs.length;
     if (!keepScroll && logOrder === 'asc' && wasNearBottom) view.scrollTop = view.scrollHeight;
     if (!keepScroll && logOrder === 'desc' && view.scrollTop < 40) view.scrollTop = 0;
     syncLogEndState();
   }
+  function syncSimpleFoldArrows(view) {
+    if (!view) return;
+    view.querySelectorAll('.log-line.lvl-INFO').forEach(row => {
+      if (row.classList.contains('collapsed')) { row.classList.remove('no-fold'); return; }
+      const msg = row.querySelector('.msg');
+      if (!msg) return;
+      const lh = parseFloat(getComputedStyle(msg).lineHeight) || 19;
+      const multiLine = msg.textContent.includes('\n') || msg.getBoundingClientRect().height > lh * 1.45;
+      row.classList.toggle('no-fold', !multiLine);
+    });
+  }
+  let foldResizeRaf = 0;
+  window.addEventListener('resize', () => {
+    if (foldResizeRaf) return;
+    foldResizeRaf = requestAnimationFrame(() => { foldResizeRaf = 0; syncSimpleFoldArrows($('#logs-view')); });
+  });
   const rerenderLogs = () => { if (lastLogRes) renderLogs(lastLogRes, true, true); };
   function syncLogChips() {
     $('#log-level-chips').classList.toggle('all', logLevels.size === 0);
@@ -3315,7 +3335,7 @@
       return;
     }
     const fold = e.target.closest && e.target.closest('.fold, .foldlbl');
-    if (fold) { const k = 'e:' + fold.dataset.fold; if (logGroup || fold.dataset.simple) { if (logCollapsed.has(k)) logCollapsed.delete(k); else logCollapsed.add(k); } else logSecToggle(k); rerenderLogs(); return; }
+    if (fold) { if (fold.closest('.no-fold')) return; const k = 'e:' + fold.dataset.fold; if (logGroup || fold.dataset.simple) { if (logCollapsed.has(k)) logCollapsed.delete(k); else logCollapsed.add(k); } else logSecToggle(k); rerenderLogs(); return; }
     const peekLine = e.target.closest && e.target.closest('.log-line.peek');
     if (peekLine && !e.target.closest('.rid') && peekLine.querySelector('.fold')) { logSecToggle('e:' + peekLine.querySelector('.fold').dataset.fold); rerenderLogs(); return; }
     const head = e.target.closest && e.target.closest('.log-group-head');

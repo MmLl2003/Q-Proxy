@@ -353,6 +353,43 @@ function amdPointsSnapshot() {
 // Live OpenRouter metadata (public /api/v1/models — no auth needed): context_length + pricing.
 // Free ($0/$0) models keep pricing hidden on cards; paid models show $/1M automatically.
 const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead } }
+// Live OpenRouter per-key free quota sync (GET /api/v1/auth/key -> free_model_daily_requests).
+// Gently polled at most once every 5 minutes (staggered), keeping local openrouterKeyState as fallback.
+const openrouterKeyLive = []; // index-aligned: { used, limit, remaining, freeTrainingDisabled, checkedAt }
+let openrouterLiveSyncAt = 0;
+let openrouterLiveSyncInFlight = false;
+async function refreshOpenRouterKeyQuotas(force = false) {
+  if (!OPENROUTER_KEYS.length || openrouterLiveSyncInFlight) return;
+  if (!force && Date.now() - openrouterLiveSyncAt < 5 * 60 * 1000) return;
+  openrouterLiveSyncInFlight = true;
+  openrouterLiveSyncAt = Date.now();
+  const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
+  try {
+    for (let i = 0; i < OPENROUTER_KEYS.length; i++) {
+      if (i > 0) await sleep(600);
+      try {
+        const r = await axios.get('https://openrouter.ai/api/v1/auth/key', {
+          headers: { Authorization: `Bearer ${OPENROUTER_KEYS[i]}` },
+          timeout: 12000
+        });
+        const d = r.data?.data || {};
+        const fr = d.free_model_daily_requests;
+        if (fr && Number.isFinite(Number(fr.used)) && Number.isFinite(Number(fr.limit))) {
+          const used = Number(fr.used), limit = Number(fr.limit), remaining = Number(fr.remaining);
+          openrouterKeyLive[i] = { used, limit, remaining: Number.isFinite(remaining) ? remaining : Math.max(0, limit - used), freeTrainingDisabled: d.data_policy?.free_model_training_disabled === true, checkedAt: new Date().toISOString() };
+          openrouterKeyState[i].day = today;
+          openrouterKeyState[i].count = used; // authoritative live count from OpenRouter
+          markUsageStateDirty();
+        }
+      } catch (e) {
+        // Keep local fallback counter intact on any transient failure
+        log('WARN', `[openrouter] /auth/key check skipped for ${OPENROUTER_KEY_ENTRIES[i].envName}: ${e.message}`);
+      }
+    }
+  } finally {
+    openrouterLiveSyncInFlight = false;
+  }
+}
 async function refreshOpenRouterMeta() {
   try {
     const r = await axios.get('https://openrouter.ai/api/v1/models', { timeout: 20000 });
@@ -453,7 +490,9 @@ let openrouterKeyIndex = 0;
 function getNextOpenRouterKey(excludeIndices) {
   if (!OPENROUTER_KEYS.length) return null;
   const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
-  openrouterKeyState.forEach(s => { if (s.day !== today) { s.day = today; s.count = 0; } });
+  let rolledOver = false;
+  openrouterKeyState.forEach(s => { if (s.day !== today) { s.day = today; s.count = 0; rolledOver = true; } });
+  if (rolledOver) openrouterKeyIndex = 0; // new UTC day starts fresh at key 1/5
 
   for (let i = 0; i < OPENROUTER_KEYS.length; i++) {
     const idx = (openrouterKeyIndex + i) % OPENROUTER_KEYS.length;
@@ -4480,7 +4519,12 @@ function keyPoolList() {
     id: 'openrouter', kind: 'shared', provider: 'openrouter', cap: OPENROUTER_DAILY_CAP,
     label: 'OpenRouter — one count shared by every OpenRouter model',
     active: openrouterKeyIndex % OPENROUTER_KEYS.length,
-    keys: OPENROUTER_KEYS.map((_, i) => ({ envName: OPENROUTER_KEY_ENTRIES[i].envName, used: openrouterKeyState[i].day === orToday ? openrouterKeyState[i].count : 0, cap: OPENROUTER_DAILY_CAP }))
+    keys: OPENROUTER_KEYS.map((_, i) => ({
+      envName: OPENROUTER_KEY_ENTRIES[i].envName,
+      used: (openrouterKeyLive[i] && openrouterKeyLive[i].checkedAt) ? openrouterKeyLive[i].used : (openrouterKeyState[i].day === orToday ? openrouterKeyState[i].count : 0),
+      cap: (openrouterKeyLive[i] && openrouterKeyLive[i].limit) ? openrouterKeyLive[i].limit : OPENROUTER_DAILY_CAP,
+      live: Boolean(openrouterKeyLive[i] && openrouterKeyLive[i].checkedAt)
+    }))
   });
   if (LITEROUTER_KEYS.length) {
     pools.push({ id: 'literouter-premium', kind: 'shared', provider: 'literouter', cap: LITEROUTER_PREMIUM_DAILY_CAP,
@@ -4506,6 +4550,7 @@ app.post('/admin/api/usage/pin', requireAdmin, (req, res) => {
 });
 
 app.get('/admin/api/usage', requireAdmin, async (req, res) => {
+  refreshOpenRouterKeyQuotas().catch(() => {}); // gentle 5-min throttle, never blocks response
   const keyMap = buildKeyMap();
   const now = Date.now();
   const perKeyLimits = Object.entries(keyMap).filter(([, info]) => !hidingPrivate(req) || !PRIVATE_SET.has(info.name)).map(([key, info]) => ({
@@ -6531,6 +6576,7 @@ async function bootstrapConfigAndStart() {
     log('INFO', `OpenRouter keys loaded: ${OPENROUTER_KEYS.length}`);
     refreshAmdPricing().catch(() => {});
     refreshOpenRouterMeta().catch(() => {});
+    refreshOpenRouterKeyQuotas(true).catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);
     log('INFO', `GitHub sync: ${GITHUB_SYNC_ENABLED ? `enabled (${GITHUB_REPO}@${GITHUB_BRANCH}${GITHUB_USAGE_BRANCH !== GITHUB_BRANCH ? `, usage@${GITHUB_USAGE_BRANCH}` : ''})` : (DATA_DIR_PERSISTENT ? `disabled — state is on the persistent disk (${DATA_DIR})` : 'disabled — admin edits will NOT survive a restart')}`);

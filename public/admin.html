@@ -1705,10 +1705,15 @@
       if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool per key (not per model)');
       else if (hop.dailyCap != null && hop.dailyCap !== '') bits.push(`${n(hop.dailyCap)} requests/day per key · resets 00:00 GMT+7`);
       else bits.push('no per-model daily cap set (treated as unlimited)');
-    } else if (hop.provider === 'google' && (lastGoogleUsage.find(m => m.model === hop.model) || {}).keys?.length && (hop.rpm || hop.tpm || hop.rpd)) {
-      // the usage meters right below already show every number (used / max), so this row only adds what they don't
-      bits.push('numbers are in the meters below' + (hop.rpd ? ' · daily count resets midnight Pacific' : ''));
-      if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
+    } else if (hop.provider === 'google' && (hop.rpm || hop.tpm || hop.rpd)) {
+      const g = lastGoogleUsage.find(m => m.model === hop.model);
+      const k = g && g.keys && g.keys[0];
+      const fmtK = v => v >= 1000 && v % 1000 === 0 ? `${v / 1000}K` : n(v);
+      if (hop.rpm) bits.push(k ? `${n(k.rpmUsed || 0)} / ${fmtK(hop.rpm)} RPM` : `${fmtK(hop.rpm)} RPM`);
+      if (hop.tpm) bits.push(k ? `${n(k.tpmUsed || 0)} / ${fmtK(hop.tpm)} TPM` : `${fmtK(hop.tpm)} TPM`);
+      if (hop.rpd) bits.push(k ? `${n(k.rpdUsed || 0)} / ${fmtK(hop.rpd)} RPD` : `${fmtK(hop.rpd)} RPD`);
+      if (hop.rpd) bits.push('resets midnight PT');
+      if (hop.tpmLimit) bits.push(`max req ~${n(hop.tpmLimit)}`);
     } else if (hop.provider === 'google') {
       if (hop.rpm) bits.push(`${n(hop.rpm)} requests/min`);
       if (hop.tpm) bits.push(`${n(hop.tpm)} input tokens/min`);

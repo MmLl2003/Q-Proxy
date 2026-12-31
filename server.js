@@ -5574,7 +5574,7 @@ function nestHops(hops) {
     // Only fill in the two defaults flattenEntry used to guarantee; every
     // other field passes through exactly as it was.
     if (!item.status) item.status = 'active';
-    if (!item.limitType) item.limitType = 'rate-limited';
+    if (!item.limitType) item.limitType = item.provider === 'nvidia' ? 'unlimited' : 'rate-limited';
     if (result) item.fallback = result;
     result = item;
   }
@@ -5923,7 +5923,7 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
     ...(src?.reasoningThinkingOff === true ? { reasoningThinkingOff: true } : {}),
     ...((preset?.notes && !usedDetection) || limitNotes.length ? { notes: [(preset?.notes && !usedDetection) ? preset.notes : null, ...limitNotes].filter(Boolean).join(' ') } : {}),
     status: (status || 'active'),
-    limitType: (limitType || 'rate-limited'),
+    limitType: (limitType || (provider === 'nvidia' ? 'unlimited' : 'rate-limited')),
     ...limitFields
   };
   let sync;

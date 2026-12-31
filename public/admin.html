@@ -2480,9 +2480,8 @@
   function logSecState(k) { return logCollapsed.has(k) ? 'collapsed' : (logRecentSec.has(k) || logOpenFull.has(k)) ? 'open' : 'peek'; }
   function logSecToggle(k) {
     const st = logSecState(k);
-    if (st === 'peek') { logOpenFull.add(k); logCollapsed.delete(k); }
-    else if (st === 'open') { if (logRecentSec.has(k)) logCollapsed.add(k); else logOpenFull.delete(k); }
-    else { logCollapsed.delete(k); }
+    if (st === 'peek' || st === 'open') { logCollapsed.add(k); logOpenFull.delete(k); }
+    else { logCollapsed.delete(k); logOpenFull.add(k); }
   }
   let lastLogRes = null;
   let currentLogRid = '';
@@ -2842,12 +2841,13 @@
   const WAIT_TICK_RE = /⏳\s*still waiting for\s+(.+?)\s+to start answering\s+[—-]\s+(.+?)\s+and no output yet/;
   const KEEP_ALIVE_RE = /sending keep-alive pings to the client/;
   const PATIENCE_RE = /^\[patience\]/;
-  const RETRY_WARN_RE = /attempt\s+\d+\/\d+\s+failed after|retrying in\s+\d+ms/;
+  const WAIT_EXTRA_INFO_RE = /^max_tokens raised\b|client disconnected after\b|request ended\s+[—-]|first output arrived after\b/;
+  const RETRY_WARN_RE = /attempt\s+\d+\/\d+\s+failed after|retrying in\s+\d+ms|^\[CLIENT_GONE\]|client already disconnected\s+[—-]\s+not retrying/;
   function isWaitNoiseLine(l) {
     if (!l || !l.msg) return false;
     if (l._waitElapsed || l._keepAlive) return true;
     const m = String(l.msg);
-    if (l.level === 'INFO') return WAIT_TICK_RE.test(m) || KEEP_ALIVE_RE.test(m) || PATIENCE_RE.test(m);
+    if (l.level === 'INFO') return WAIT_TICK_RE.test(m) || KEEP_ALIVE_RE.test(m) || PATIENCE_RE.test(m) || WAIT_EXTRA_INFO_RE.test(m);
     if (l.level === 'WARN') return RETRY_WARN_RE.test(m);
     return false;
   }
@@ -2902,16 +2902,18 @@
       const run = compacted.slice(i, j);
       const hasTickOrRetry = run.some(x => x._waitElapsed || WAIT_TICK_RE.test(String(x.msg || '')) || x.level === 'WARN');
       if (run.length >= 2 && hasTickOrRetry) {
-        let lastElapsed = '', retries = 0, lastCode = '', keepAlive = false, user = '';
+        let lastElapsed = '', retries = 0, lastCode = '', keepAlive = false, disconnected = false, user = '';
         for (const x of run) {
           if (x.user) user = x.user;
+          const xm = String(x.msg || '');
           if (x._waitElapsed) lastElapsed = x._waitElapsed;
-          else { const tm = String(x.msg || '').match(WAIT_TICK_RE); if (tm) lastElapsed = tm[2]; }
-          if (x._keepAlive || KEEP_ALIVE_RE.test(String(x.msg || ''))) keepAlive = true;
-          if (x.level === 'WARN') {
+          else { const tm = xm.match(WAIT_TICK_RE); if (tm) lastElapsed = tm[2]; }
+          if (x._keepAlive || KEEP_ALIVE_RE.test(xm)) keepAlive = true;
+          if (/client disconnected after|^\[CLIENT_GONE\]|client already disconnected/.test(xm)) disconnected = true;
+          if (x.level === 'WARN' && !/^\[CLIENT_GONE\]/.test(xm)) {
             retries++;
-            const hm = String(x.msg || '').match(/HTTP\s+(\d{3})/);
-            const tagm = String(x.msg || '').match(/^\[([A-Z0-9_]+)\]/);
+            const hm = xm.match(/HTTP\s+(\d{3})/);
+            const tagm = xm.match(/^\[([A-Z0-9_]+)\]/);
             lastCode = hm ? `HTTP ${hm[1]}` : (tagm ? tagm[1] : '');
           }
         }
@@ -2919,6 +2921,7 @@
         if (lastElapsed) parts.push(`waited ${lastElapsed}`);
         if (retries) parts.push(`${retries} retr${retries === 1 ? 'y' : 'ies'}${lastCode ? ` (${lastCode})` : ''}`);
         if (keepAlive) parts.push('keep-alive');
+        if (disconnected) parts.push('disconnected');
         const key = `w:${l.rid}:${l.seq == null ? l.ts : l.seq}`;
         out.push({ kind: 'wait', key, rid: l.rid, user: user || l.user || '', ts: l.ts, lines: run, summary: parts.join(' · ') || `${run.length} wait events` });
       } else {
@@ -2972,6 +2975,45 @@
     lastWaitBundleKeys.push(b.key);
     const open = logWaitOpen.has(b.key);
     return `<div class="log-wait-wrap boot"><div class="log-wait-head" data-wid="${escapeHtml(b.key)}" title="Show / hide startup lines"><span class="caret">${open ? '▾' : '▸'}</span><span class="ts" title="${escapeHtml(b.ts)} (UTC)">${escapeHtml(fmtLogTs(b.ts))}</span><span class="lvl-wait boot">BOOT</span><span class="wsum">${escapeHtml(b.summary)}</span></div>${open ? `<div class="log-wait-body">${b.lines.map(logLineHtml).join('')}</div>` : ''}</div>`;
+  }
+  const ADMIN_INFO_RE = /^\[admin\]\s+(?:(deleted|added|updated|edited|removed)\s+(model|preset|key|bundle|user)\b)?/i;
+  function isAdminInfoLine(l) {
+    return !!l && !l.rid && !l.user && l.level === 'INFO' && ADMIN_INFO_RE.test(String(l.msg || ''));
+  }
+  function bundleAdminLines(items) {
+    const out = [];
+    let i = 0;
+    while (i < items.length) {
+      const it = items[i];
+      if (it.kind !== 'line' || !isAdminInfoLine(it.l)) { out.push(it); i++; continue; }
+      let j = i;
+      while (j < items.length && items[j].kind === 'line' && isAdminInfoLine(items[j].l)) j++;
+      const run = items.slice(i, j).map(x => x.l);
+      if (run.length >= 2) {
+        const counts = new Map();
+        for (const x of run) {
+          const m = String(x.msg || '').match(ADMIN_INFO_RE);
+          const k = m && m[1] && m[2] ? `${m[1].toLowerCase()}|${m[2].toLowerCase()}` : 'action';
+          counts.set(k, (counts.get(k) || 0) + 1);
+        }
+        const parts = [];
+        for (const [k, n] of counts.entries()) {
+          if (k === 'action') parts.push(`${n} admin action${n === 1 ? '' : 's'}`);
+          else { const [verb, noun] = k.split('|'); parts.push(`${verb} ${n} ${noun}${n === 1 ? '' : 's'}`); }
+        }
+        const key = `a:${run[0].seq == null ? run[0].ts : run[0].seq}`;
+        out.push({ kind: 'admin', key, ts: run[0].ts, lines: run, summary: `${parts.join(' · ')} (${run.length} lines)` });
+      } else {
+        out.push(it);
+      }
+      i = j;
+    }
+    return out;
+  }
+  function logAdminHtml(a) {
+    lastWaitBundleKeys.push(a.key);
+    const open = logWaitOpen.has(a.key);
+    return `<div class="log-wait-wrap boot"><div class="log-wait-head" data-wid="${escapeHtml(a.key)}" title="Show / hide admin lines"><span class="caret">${open ? '▾' : '▸'}</span><span class="ts" title="${escapeHtml(a.ts)} (UTC)">${escapeHtml(fmtLogTs(a.ts))}</span><span class="lvl-wait boot">ADMIN</span><span class="wsum">${escapeHtml(a.summary)}</span></div>${open ? `<div class="log-wait-body">${a.lines.map(logLineHtml).join('')}</div>` : ''}</div>`;
   }
   function logWaitHtml(w) {
     lastWaitBundleKeys.push(w.key);
@@ -3075,13 +3117,13 @@
       : '';
     let rowsHtml;
     if (logGroup) {
-      const arranged = bundleBootLines(arrangeLogs(visibleLogs, 'asc', true));
+      const arranged = bundleAdminLines(bundleBootLines(arrangeLogs(visibleLogs, 'asc', true)));
       if (logOrder === 'desc') arranged.reverse();
-      rowsHtml = arranged.map(it => it.kind === 'group' ? logGroupHtml(it) : it.kind === 'boot' ? logBootHtml(it) : logLineHtml(it.l)).join('');
+      rowsHtml = arranged.map(it => it.kind === 'group' ? logGroupHtml(it) : it.kind === 'boot' ? logBootHtml(it) : it.kind === 'admin' ? logAdminHtml(it) : logLineHtml(it.l)).join('');
     } else {
-      const items = bundleBootLines(bundleWaitLines(visibleLogs));
+      const items = bundleAdminLines(bundleBootLines(bundleWaitLines(visibleLogs)));
       if (logOrder === 'desc') items.reverse();
-      rowsHtml = items.map(it => it.kind === 'wait' ? logWaitHtml(it) : it.kind === 'boot' ? logBootHtml(it) : logLineHtml(it.l)).join('');
+      rowsHtml = items.map(it => it.kind === 'wait' ? logWaitHtml(it) : it.kind === 'boot' ? logBootHtml(it) : it.kind === 'admin' ? logAdminHtml(it) : logLineHtml(it.l)).join('');
     }
     view.innerHTML = logOrder === 'desc' ? (rowsHtml + olderHtml) : (olderHtml + rowsHtml);
     lastLogPrefixSig = `${res.logs.length}|${res.logs[res.logs.length - 1].ts}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;

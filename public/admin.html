@@ -400,6 +400,14 @@
   .cap-pill { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); line-height: 1.35; }
   .cap-pill.on { color: var(--free); border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.08); }
   .cap-pill.off { color: var(--text-faint); opacity: .55; }
+  .cap-filter-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .cap-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .cap-filter-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); min-width: 72px; }
+  .cap-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); cursor: pointer; user-select: none; }
+  .cap-chip:hover { border-color: var(--border-strong); color: var(--text); }
+  .cap-chip.on { color: var(--text); border-color: var(--accent); background: rgba(96,165,250,.14); }
+  .cap-chip.yes { color: var(--free); border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.13); }
+  .cap-chip.no { color: var(--broken); border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.13); text-decoration: line-through; }
   /* Test / Edit / Remove stay together as one group on the right of the card's first row */
   .card-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .edit-btn, .del-btn { border-radius: 6px; padding: 3px 9px; font-size: 11.5px; }
@@ -1000,17 +1008,13 @@
           <select id="filter-status"><option value="all">All statuses</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-kind">Kind</label>
-          <select id="filter-kind">
-            <option value="chat" selected>Chat (default)</option>
-            <option value="all">All kinds</option>
-            <option value="stt">Speech-to-text (STT)</option>
-            <option value="tts">Text-to-speech (TTS)</option>
-            <option value="music">Music / Audio</option>
-            <option value="classifier">Classifier / Guard</option>
-            <option value="embedding">Embedding / Rerank</option>
-            <option value="image">Image</option>
-            <option value="video">Video</option>
+          <label for="filter-sort">Sort by</label>
+          <select id="filter-sort">
+            <option value="name" selected>Name (A–Z)</option>
+            <option value="caps-desc">Most capable first</option>
+            <option value="caps-asc">Least capable first</option>
+            <option value="ctx-desc">Largest context first</option>
+            <option value="out-desc">Largest max output</option>
           </select>
         </div>
         <div class="toolbar-field">
@@ -1030,7 +1034,11 @@
           <input type="text" id="filter-exclude" placeholder="e.g. experimental credits">
         </div>
       </div>
-      <div class="toolbar-help">Include/exclude supports space- or comma-separated tokens; token:value checks exact inferred tags (example: family:deepseek).</div>
+      <div class="cap-filter-rows">
+        <div class="cap-filter-row" id="filter-types" role="group" aria-label="Model types"></div>
+        <div class="cap-filter-row" id="filter-caps" role="group" aria-label="Capabilities filter"></div>
+      </div>
+      <div class="toolbar-help">Types: pick one or more (OR; none = all). Capabilities: click = ✓ must have, click again = ✕ must not have, 3rd click = clear (AND). Include/exclude supports tokens like family:deepseek.</div>
       <div class="active-filters" id="active-filters"></div>
     </div>
     <div class="quick-usage" id="quick-usage"></div>
@@ -1384,7 +1392,7 @@
     const d = e.target;
     if (d && d.matches && d.matches('details[data-sync-tier]')) syncTierOpen[d.getAttribute('data-sync-tier')] = d.open;
   }, true);
-  const filterState = { search: '', provider: 'all', status: 'all', kind: 'chat', limitType: 'all', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
+  const filterState = { search: '', provider: 'all', status: 'all', kinds: new Set(['chat']), capReq: {}, sort: 'name', limitType: 'all', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
   const FAMILY_HINTS = ['deepseek', 'gemini', 'gemma', 'glm', 'kimi', 'gpt-oss', 'qwen', 'minimax', 'nemotron', 'llama', 'mistral', 'grok', 'devstral', 'mimo'];
   const DIRECT_SUFFIX_RE = /-(nv|z|g|or|lr|mn|ds)$/;
 
@@ -1546,6 +1554,28 @@
     return '';
   }
   const MODEL_KIND_LABELS = { chat: 'Chat', stt: 'STT', tts: 'TTS', music: 'Music', classifier: 'Classifier', embedding: 'Embedding', image: 'Image', video: 'Video' };
+  const TYPE_CHIP_DEFS = [
+    ['chat', '💬', 'Chat'],
+    ['stt', '🎤', 'STT'],
+    ['tts', '🔊', 'TTS'],
+    ['music', '🎵', 'Music'],
+    ['classifier', '🛡️', 'Classifier'],
+    ['embedding', '🧭', 'Embedding'],
+    ['image', '🎨', 'Image gen'],
+    ['video', '📹', 'Video gen'],
+  ];
+  const CAP_CHIP_DEFS = [
+    ['in:image', '🖼️', 'Img in'],
+    ['in:pdf', '📄', 'PDF in'],
+    ['in:audio', '🎤', 'Audio in'],
+    ['in:video', '🎬', 'Video in'],
+    ['out:image', '🎨', 'Img out'],
+    ['out:audio', '🔊', 'Audio out'],
+    ['out:video', '📹', 'Video out'],
+    ['reasoning', '🧠', 'Reason'],
+    ['tools', '🔧', 'Tools'],
+  ];
+  const SORT_LABELS = { name: 'Name', 'caps-desc': 'Most capable', 'caps-asc': 'Least capable', 'ctx-desc': 'Largest context', 'out-desc': 'Largest output' };
   let lastModelsDevMeta = {};
   function lookupModelsDevClient(provider, model) {
     if (!lastModelsDevMeta || !provider || !model) return null;
@@ -1604,8 +1634,9 @@
   }
   function renderCapsRow(entry) {
     const c = modelCapsClient(entry);
-    if (!c.input && c.tools === null && c.reasoning === null) return '';
+    if (!c.input && !c.output && c.tools === null && c.reasoning === null) return '';
     const ins = new Set((c.input || []).map(x => String(x).toLowerCase()));
+    const outs = new Set((c.output || []).map(x => String(x).toLowerCase()));
     const pill = (label, on) => `<span class="cap-pill ${on ? 'on' : 'off'}">${escapeHtml(label)} ${on ? '✓' : '—'}</span>`;
     const items = [];
     if (c.input) {
@@ -1614,9 +1645,53 @@
       items.push(pill('Audio', ins.has('audio')));
       items.push(pill('Video', ins.has('video')));
     }
+    if (outs.has('image')) items.push(pill('Out Img', true));
+    if (outs.has('audio')) items.push(pill('Out Audio', true));
+    if (outs.has('video')) items.push(pill('Out Video', true));
     if (c.reasoning !== null) items.push(pill('Reason', !!c.reasoning));
     if (c.tools !== null) items.push(pill('Tools', !!c.tools));
     return items.length ? `<div class="model-meta-row"><span class="model-meta-k">Capabilities</span><span class="model-meta-v cap-strip">${items.join('')}</span></div>` : '';
+  }
+  function capFlagFor(caps, key) {
+    if (key.startsWith('in:')) {
+      if (!caps.input || !caps.input.length) return null;
+      return caps.input.some(x => String(x).toLowerCase() === key.slice(3));
+    }
+    if (key.startsWith('out:')) {
+      if (!caps.output || !caps.output.length) return null;
+      return caps.output.some(x => String(x).toLowerCase() === key.slice(4));
+    }
+    if (key === 'reasoning') return typeof caps.reasoning === 'boolean' ? caps.reasoning : null;
+    if (key === 'tools') return typeof caps.tools === 'boolean' ? caps.tools : null;
+    return null;
+  }
+  function capScoreFor(caps) {
+    let known = 0, score = 0;
+    for (const [k] of CAP_CHIP_DEFS) {
+      const v = capFlagFor(caps, k);
+      if (v !== null) { known++; if (v) score++; }
+    }
+    return { known, score };
+  }
+  function sortModelItems(items) {
+    const mode = filterState.sort || 'name';
+    return items.slice().sort((a, b) => {
+      if (mode === 'caps-desc') {
+        const sa = capScoreFor(a.caps), sb = capScoreFor(b.caps);
+        if (sb.score !== sa.score) return sb.score - sa.score;
+        if ((b.caps.context || 0) !== (a.caps.context || 0)) return (b.caps.context || 0) - (a.caps.context || 0);
+      } else if (mode === 'caps-asc') {
+        const sa = capScoreFor(a.caps), sb = capScoreFor(b.caps);
+        const ka = sa.known ? 0 : 1, kb = sb.known ? 0 : 1;
+        if (ka !== kb) return ka - kb;
+        if (sa.score !== sb.score) return sa.score - sb.score;
+      } else if (mode === 'ctx-desc') {
+        if ((b.caps.context || 0) !== (a.caps.context || 0)) return (b.caps.context || 0) - (a.caps.context || 0);
+      } else if (mode === 'out-desc') {
+        if ((b.caps.maxOutput || 0) !== (a.caps.maxOutput || 0)) return (b.caps.maxOutput || 0) - (a.caps.maxOutput || 0);
+      }
+      return a.id.localeCompare(b.id);
+    });
   }
   function inferTags(id, entry) {
     const family = inferFamily(id, entry);
@@ -1660,6 +1735,7 @@
         entry,
         family: derived.family,
         kind: derived.kind,
+        caps: modelCapsClient(entry),
         tags: derived.tags,
         tagsSet: new Set(derived.tags),
         search: searchableText(id, entry, derived)
@@ -1688,7 +1764,12 @@
       const e = item.entry;
       if (!canSee(e)) return false;
       if (!showVerifiedDep && (e.status || 'active') === 'deprecated' && e.deprecatedVerified === true) return false;
-      if (filterState.kind !== 'all' && item.kind !== filterState.kind) return false;
+      if (filterState.kinds.size > 0 && !filterState.kinds.has(item.kind)) return false;
+      for (const [ck, want] of Object.entries(filterState.capReq)) {
+        const val = capFlagFor(item.caps, ck);
+        if (want === 'yes' && val !== true) return false;
+        if (want === 'no' && val !== false) return false;
+      }
       if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
       if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
       if (filterState.limitType !== 'all' && classifyHopClient(e).poolType !== filterState.limitType) return false;
@@ -1705,7 +1786,7 @@
     filterState.search = ($('#filter-search')?.value || '').trim().toLowerCase();
     filterState.provider = $('#filter-provider')?.value || 'all';
     filterState.status = $('#filter-status')?.value || 'all';
-    filterState.kind = $('#filter-kind')?.value || 'chat';
+    filterState.sort = $('#filter-sort')?.value || 'name';
     filterState.limitType = $('#filter-limit')?.value || 'all';
     filterState.family = $('#filter-family')?.value || 'all';
     filterState.includeTokens = parseTokens($('#filter-include')?.value || '');
@@ -1957,6 +2038,28 @@
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+  function renderCapFilterChips() {
+    const typeEl = $('#filter-types');
+    const capEl = $('#filter-caps');
+    if (typeEl) {
+      const allOn = filterState.kinds.size === 0;
+      typeEl.innerHTML = `<span class="cap-filter-lbl">Types</span>`
+        + `<button type="button" class="cap-chip ${allOn ? 'on' : ''}" data-type-all="1" title="Show every model type">All</button>`
+        + TYPE_CHIP_DEFS.map(([k, ic, lbl]) => `<button type="button" class="cap-chip ${filterState.kinds.has(k) ? 'on' : ''}" data-type-chip="${k}">${ic} ${escapeHtml(lbl)}</button>`).join('');
+    }
+    if (capEl) {
+      capEl.innerHTML = `<span class="cap-filter-lbl">Can / Can't</span>`
+        + CAP_CHIP_DEFS.map(([k, ic, lbl]) => {
+          const st = filterState.capReq[k] || '';
+          const pre = st === 'yes' ? '✓ ' : (st === 'no' ? '✕ ' : '');
+          const ttl = st === 'yes' ? 'Must have (click for must NOT have)' : (st === 'no' ? 'Must NOT have (click to clear)' : 'Any (click for must have)');
+          return `<button type="button" class="cap-chip ${st}" data-cap-chip="${k}" title="${ttl}">${pre}${ic} ${escapeHtml(lbl)}</button>`;
+        }).join('');
+    }
+  }
+  function isDefaultKinds() {
+    return filterState.kinds.size === 1 && filterState.kinds.has('chat');
+  }
   function renderFilterControls(models) {
     const items = buildModelItems(models);
     const providers = Array.from(new Set(items.map(i => i.entry.provider))).sort();
@@ -1978,15 +2081,50 @@
         const sf = savedPrefs.filters || {};
         const pick = (el, v) => { if (v && [...el.options].some(o => o.value === v)) el.value = v; };
         pick(providerSelect, sf.provider); pick(statusSelect, sf.status); pick(limitSelect, sf.limitType); pick(familySelect, sf.family);
-        pick($('#filter-kind'), sf.kind || 'chat');
+        pick($('#filter-sort'), sf.sort || 'name');
+        if (Array.isArray(sf.kinds)) {
+          filterState.kinds = new Set(sf.kinds.filter(k => MODEL_KIND_LABELS[k]));
+        } else if (typeof sf.kind === 'string') {
+          filterState.kinds = sf.kind === 'all' ? new Set() : (MODEL_KIND_LABELS[sf.kind] ? new Set([sf.kind]) : new Set(['chat']));
+        }
+        if (sf.capReq && typeof sf.capReq === 'object') {
+          const valid = new Set(CAP_CHIP_DEFS.map(x => x[0]));
+          filterState.capReq = {};
+          for (const [k, v] of Object.entries(sf.capReq)) if (valid.has(k) && (v === 'yes' || v === 'no')) filterState.capReq[k] = v;
+        }
         if (typeof sf.search === 'string') $('#filter-search').value = sf.search;
         if (typeof sf.include === 'string') $('#filter-include').value = sf.include;
         if (typeof sf.exclude === 'string') $('#filter-exclude').value = sf.exclude;
         refreshFilterState();
         if (Array.isArray(sf.tags)) sf.tags.forEach(t => filterState.tags.add(String(t)));
       }
+      renderCapFilterChips();
 
-      ['#filter-search', '#filter-provider', '#filter-status', '#filter-kind', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
+      $('#filter-types')?.addEventListener('click', e => {
+        const allBtn = e.target.closest('[data-type-all]');
+        const btn = e.target.closest('[data-type-chip]');
+        if (allBtn) { filterState.kinds.clear(); }
+        else if (btn) {
+          const k = btn.getAttribute('data-type-chip');
+          if (filterState.kinds.has(k)) filterState.kinds.delete(k);
+          else filterState.kinds.add(k);
+        } else return;
+        renderCapFilterChips();
+        renderProviders(currentModels, buildUsageIndex(lastUsageList));
+      });
+      $('#filter-caps')?.addEventListener('click', e => {
+        const btn = e.target.closest('[data-cap-chip]');
+        if (!btn) return;
+        const k = btn.getAttribute('data-cap-chip');
+        const cur = filterState.capReq[k] || '';
+        if (!cur) filterState.capReq[k] = 'yes';
+        else if (cur === 'yes') filterState.capReq[k] = 'no';
+        else delete filterState.capReq[k];
+        renderCapFilterChips();
+        renderProviders(currentModels, buildUsageIndex(lastUsageList));
+      });
+
+      ['#filter-search', '#filter-provider', '#filter-status', '#filter-sort', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
         $(sel).addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
         $(sel).addEventListener('change', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
       });
@@ -1994,11 +2132,14 @@
       $('#active-filters').addEventListener('click', e => {
         const tag = e.target.getAttribute('data-remove-tag');
         if (tag) filterState.tags.delete(tag);
+        const capClear = e.target.getAttribute('data-clear-cap');
+        if (capClear) { delete filterState.capReq[capClear]; renderCapFilterChips(); }
         const clearField = e.target.getAttribute('data-clear-field');
         if (clearField === 'search') { filterState.search = ''; $('#filter-search').value = ''; }
         if (clearField === 'provider') { filterState.provider = 'all'; $('#filter-provider').value = 'all'; }
         if (clearField === 'status') { filterState.status = 'all'; $('#filter-status').value = 'all'; }
-        if (clearField === 'kind') { filterState.kind = 'chat'; $('#filter-kind').value = 'chat'; }
+        if (clearField === 'kinds') { filterState.kinds = new Set(['chat']); renderCapFilterChips(); }
+        if (clearField === 'sort') { filterState.sort = 'name'; $('#filter-sort').value = 'name'; }
         if (clearField === 'limit') { filterState.limitType = 'all'; $('#filter-limit').value = 'all'; }
         if (clearField === 'family') { filterState.family = 'all'; $('#filter-family').value = 'all'; }
         if (clearField === 'include') { filterState.includeTokens = []; $('#filter-include').value = ''; }
@@ -2009,7 +2150,9 @@
           filterState.search = '';
           filterState.provider = 'all';
           filterState.status = 'all';
-          filterState.kind = 'chat';
+          filterState.kinds = new Set(['chat']);
+          filterState.capReq = {};
+          filterState.sort = 'name';
           filterState.limitType = 'all';
           filterState.family = 'all';
           filterState.includeTokens = [];
@@ -2017,11 +2160,12 @@
           $('#filter-search').value = '';
           $('#filter-provider').value = 'all';
           $('#filter-status').value = 'all';
-          $('#filter-kind').value = 'chat';
+          $('#filter-sort').value = 'name';
           $('#filter-limit').value = 'all';
           $('#filter-family').value = 'all';
           $('#filter-include').value = '';
           $('#filter-exclude').value = '';
+          renderCapFilterChips();
         }
         renderProviders(currentModels, buildUsageIndex(lastUsageList));
       });
@@ -2033,7 +2177,16 @@
     if (filterState.search) chips.push(`<span class="filter-chip">search:${escapeHtml(filterState.search)}<button data-clear-field="search">✕</button></span>`);
     if (filterState.provider !== 'all') chips.push(`<span class="filter-chip">provider:${escapeHtml(filterState.provider)}<button data-clear-field="provider">✕</button></span>`);
     if (filterState.status !== 'all') chips.push(`<span class="filter-chip">status:${escapeHtml(filterState.status)}<button data-clear-field="status">✕</button></span>`);
-    if (filterState.kind !== 'chat') chips.push(`<span class="filter-chip">kind:${escapeHtml(filterState.kind)}<button data-clear-field="kind">✕</button></span>`);
+    if (!isDefaultKinds()) {
+      const lbl = filterState.kinds.size === 0 ? 'all' : [...filterState.kinds].join('+');
+      chips.push(`<span class="filter-chip">types:${escapeHtml(lbl)}<button data-clear-field="kinds">✕</button></span>`);
+    }
+    for (const [k, v] of Object.entries(filterState.capReq)) {
+      const def = CAP_CHIP_DEFS.find(x => x[0] === k);
+      const lbl = def ? `${v === 'yes' ? '✓' : '✕'} ${def[1]} ${def[2]}` : `${v}:${k}`;
+      chips.push(`<span class="filter-chip">${escapeHtml(lbl)}<button data-clear-cap="${escapeHtml(k)}">✕</button></span>`);
+    }
+    if (filterState.sort !== 'name') chips.push(`<span class="filter-chip">sort:${escapeHtml(SORT_LABELS[filterState.sort] || filterState.sort)}<button data-clear-field="sort">✕</button></span>`);
     if (filterState.limitType !== 'all') chips.push(`<span class="filter-chip">pool:${escapeHtml(filterState.limitType)}<button data-clear-field="limit">✕</button></span>`);
     if (filterState.family !== 'all') chips.push(`<span class="filter-chip">family:${escapeHtml(filterState.family)}<button data-clear-field="family">✕</button></span>`);
     if (filterState.includeTokens.length) chips.push(`<span class="filter-chip">include:${escapeHtml(filterState.includeTokens.join(', '))}<button data-clear-field="include">✕</button></span>`);
@@ -2498,10 +2651,10 @@
     const allKnownProviders = Array.from(new Set([...Object.keys(PROVIDER_LABELS), ...Object.keys(groups)])).filter(k => k !== '__custom__');
     const order = allKnownProviders.sort((a, b) => (groups[b]?.length || 0) - (groups[a]?.length || 0) || a.localeCompare(b));
     const hiddenVerifiedDep = explicitlyWantsDeprecated() ? 0 : allItems.filter(item => canSee(item.entry) && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true).length;
-    const hiddenNonChat = filterState.kind === 'chat' ? allItems.filter(item => canSee(item.entry) && item.kind !== 'chat' && !(!explicitlyWantsDeprecated() && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true)).length : 0;
+    const hiddenByType = filterState.kinds.size > 0 ? allItems.filter(item => canSee(item.entry) && !filterState.kinds.has(item.kind) && !(!explicitlyWantsDeprecated() && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true)).length : 0;
     const hiddenBits = [];
     if (hiddenVerifiedDep) hiddenBits.push(`${hiddenVerifiedDep} dep. hidden`);
-    if (hiddenNonChat) hiddenBits.push(`${hiddenNonChat} non-chat hidden`);
+    if (hiddenByType) hiddenBits.push(`${hiddenByType} other types hidden`);
     $('#model-count').textContent = Object.keys(models).length + ' total';
     $('#model-visible-count').textContent = filtered.length + ' shown' + (hiddenBits.length ? ' · ' + hiddenBits.join(' · ') : '');
 
@@ -2536,7 +2689,7 @@
     // flat list with no sync button (there's no single provider to sync
     // against) instead of being folded into that provider's section.
     if (providerTab === '__custom__') {
-      const items = (groups.__custom__ || []).slice().sort((a, b) => a.id.localeCompare(b.id));
+      const items = sortModelItems(groups.__custom__ || []);
       $('#providers').innerHTML = `<div class="provider-group" data-provider="__custom__">
         <div class="provider-group-head"><span class="pname">🗂 Custom bundles <span style="color:var(--text-faint);font-weight:400;">(${items.length})</span></span></div>
         <div class="model-cards">${items.map(item => renderModelCard(item)).join('') || '<div class="empty-note">No entries flagged as custom bundles yet — tick the box in the model form.</div>'}</div>
@@ -2548,7 +2701,7 @@
     const isAllTab = providerTab === '__all__';
     const visibleProviders = isAllTab ? order.filter(p => (groups[p]?.length || 0) > 0) : [providerTab];
     $('#providers').innerHTML = visibleProviders.map(provider => {
-      const items = (groups[provider] || []).sort((a, b) => a.id.localeCompare(b.id));
+      const items = sortModelItems(groups[provider] || []);
       const syncOpen = syncState[provider] && !syncState[provider].loading;
       const syncBtn = (!isAllTab && SYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? `Hide ${PROVIDER_LABELS[provider] || provider} updates` : `Check ${PROVIDER_LABELS[provider] || provider} for updates`}</button>` : '';
       const cards = items.length ? `<div class="model-cards">${items.map(item => renderModelCard(item)).join('')}</div>` : '';
@@ -5591,7 +5744,7 @@
       logs: { levels: [...logLevels], order: logOrder, group: logGroup, auto: $('#log-auto-refresh').checked, usersOff: [...logUsersOff] },
       uaFocus: [...uaFocus],
       tester: { provider: $('#tester-provider').value, max: $('#tester-max').value, prompt: $('#tester-prompt').value, models: $('#tester-models').value },
-      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: $('#filter-status').value, kind: $('#filter-kind').value, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
+      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: $('#filter-status').value, kinds: [...filterState.kinds], capReq: { ...filterState.capReq }, sort: filterState.sort, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
     };
   }
   let prefsTimer = null;

@@ -489,10 +489,11 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "deprecated",
+    "deprecatedVerified": true,
     "rpm": 10,
     "tpm": 250000,
     "rpd": 20,
-    "notes": "DEPRECATED 2026-11-27: HTTP 404 \"no longer available to new users\".",
+    "notes": "DEPRECATED 2026-11-27; re-verified 2026-12-31 (5/5 HTTP 404 \"no longer available to new users\").",
     "poolType": "renewable",
     "privacy": "may-train"
   },

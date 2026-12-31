@@ -1577,10 +1577,20 @@
     return item.search.includes(token);
   }
 
+  function explicitlyWantsDeprecated() {
+    if (filterState.status === 'deprecated') return true;
+    if (filterState.tags.has('status:deprecated')) return true;
+    if (filterState.search && filterState.search.includes('deprecated')) return true;
+    if (filterState.includeTokens.some(t => t.includes('deprecated'))) return true;
+    return false;
+  }
+
   function applyFilters(items) {
+    const showVerifiedDep = explicitlyWantsDeprecated();
     return items.filter(item => {
       const e = item.entry;
       if (!canSee(e)) return false;
+      if (!showVerifiedDep && (e.status || 'active') === 'deprecated' && e.deprecatedVerified === true) return false;
       if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
       if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
       if (filterState.limitType !== 'all' && classifyHopClient(e).poolType !== filterState.limitType) return false;
@@ -1643,7 +1653,8 @@
       flattenHops(entry).forEach((hop, i) => {
         const label = i === 0 ? id : `${id} → fallback (${hop.provider})`;
         if (hop.status === 'deprecated') {
-          add('deprecated', label, hop.deprecatedOn ? `Deprecated by the provider, effective ${fmtDate(hop.deprecatedOn)}.` : 'Marked deprecated.');
+          const ver = hop.deprecatedVerified ? ' (verified)' : ' (unverified)';
+          add('deprecated', label, (hop.deprecatedOn ? `Deprecated by the provider, effective ${fmtDate(hop.deprecatedOn)}` : 'Marked deprecated') + ver + '.');
         } else if (hop.deprecatedOn) {
           const d = daysUntil(hop.deprecatedOn);
           if (d !== null && d <= 14) add('deprecating', label, d < 0 ? `Deprecation date (${fmtDate(hop.deprecatedOn)}) has passed.` : `Deprecates in ${d} day${d === 1 ? '' : 's'} (${fmtDate(hop.deprecatedOn)}).`);
@@ -2244,7 +2255,7 @@
     return `<div class="model-card" data-id="${escapeHtml(id)}">
       <div class="model-card-top">
         <span class="model-id copyable" data-copy="${escapeHtml(id)}" title="Click to copy">${escapeHtml(id)}</span>
-        <span class="badge ${entry.status || 'active'}">${entry.status || 'active'}</span>
+        <span class="badge ${entry.status || 'active'}"${entry.status === 'deprecated' && entry.deprecatedVerified ? ' title="Verified deprecated — hidden unless you explicitly search or filter for deprecated"' : ''}>${entry.status || 'active'}${entry.status === 'deprecated' && entry.deprecatedVerified ? ' ✓' : ''}</span>
         <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>
         ${cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
         ${entry.limitsEstimated ? `<span class="badge privacy-train" title="Not listed in provider's rate-limit table — RPM/TPM/RPD are unverified (using safe conservative floor)">??? est. limits</span>` : ''}
@@ -2369,8 +2380,9 @@
     // including the common case of several providers sitting at 0.
     const allKnownProviders = Array.from(new Set([...Object.keys(PROVIDER_LABELS), ...Object.keys(groups)])).filter(k => k !== '__custom__');
     const order = allKnownProviders.sort((a, b) => (groups[b]?.length || 0) - (groups[a]?.length || 0) || a.localeCompare(b));
+    const hiddenVerifiedDep = explicitlyWantsDeprecated() ? 0 : allItems.filter(item => canSee(item.entry) && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true).length;
     $('#model-count').textContent = Object.keys(models).length + ' total';
-    $('#model-visible-count').textContent = filtered.length + ' shown';
+    $('#model-visible-count').textContent = filtered.length + ' shown' + (hiddenVerifiedDep ? ` · ${hiddenVerifiedDep} dep. hidden` : '');
 
     if (!filtered.length) {
       $('#provider-tabs').innerHTML = '';
@@ -3686,7 +3698,7 @@
   let editingCustomFlag = false; // top-level "custom bundle" flag for the entry being edited
 
   function emptyHop() {
-    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
+    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', deprecatedVerified: false, retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
   }
 
   function normalizeReasoningForSchema(h) {
@@ -4250,7 +4262,7 @@
         poolType: cur.poolType || classifyHopClient(cur).poolType, privacy: cur.privacy || '',
         burnsOnFail: typeof cur.burnsOnFail === 'boolean' ? String(cur.burnsOnFail) : '',
         spendableOverride: cur.spendableOverride === true,
-        tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '',
+        tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '', deprecatedVerified: cur.deprecatedVerified === true,
         retryAsUnlimited: typeof cur.retryAsUnlimited === 'boolean' ? String(cur.retryAsUnlimited) : '',
         finishAfterDisconnect: typeof cur.finishAfterDisconnect === 'boolean' ? String(cur.finishAfterDisconnect) : '',
         basis: ['points', 'tokens', 'both'].includes(cur.basis) ? cur.basis : '',
@@ -4305,6 +4317,7 @@
       if (h.timeoutMs !== '' && h.timeoutMs != null) entry.timeoutMs = parseInt(h.timeoutMs, 10);
       if (h.freeUntil) entry.freeUntil = h.freeUntil;
       if (h.deprecatedOn) entry.deprecatedOn = h.deprecatedOn;
+      if (h.status === 'deprecated' && h.deprecatedVerified === true) entry.deprecatedVerified = true;
       if (h.retryAsUnlimited === 'true') entry.retryAsUnlimited = true;
       else if (h.retryAsUnlimited === 'false') entry.retryAsUnlimited = false;
       if (['points', 'tokens', 'both'].includes(h.basis)) entry.basis = h.basis;
@@ -4688,6 +4701,7 @@
           <div class="field"><label title="How long one attempt may wait for the provider to start answering before it is cut. Stored as milliseconds.">Timeout (opt.)</label>${durGroup(`data-f="timeoutMs" data-idx="${i}"`, h.timeoutMs, defMs(h.provider, 'timeoutMs'))}<div style="font-size:10.5px;color:var(--text-faint);margin-top:3px;">Blank = the default for this provider${defMs(h.provider, 'timeoutMs') != null ? ` (${fmtDur(defMs(h.provider, 'timeoutMs'))})` : ''} — change it in Defaults.</div></div>
           <div class="field"><label>Free until (opt.)</label><input type="date" data-f="freeUntil" data-idx="${i}" value="${h.freeUntil}"></div>
           <div class="field"><label>Deprecated on (opt.)</label><input type="date" data-f="deprecatedOn" data-idx="${i}" value="${h.deprecatedOn}"></div>
+          ${h.status === 'deprecated' ? `<div class="field"><label class="check-label" style="margin-top:18px;" title="Only checked models are hidden from the list unless you explicitly search or filter for deprecated."><input type="checkbox" data-f="deprecatedVerified" data-idx="${i}" ${h.deprecatedVerified ? 'checked' : ''}> Verified deprecated (hide by default)</label></div>` : ''}
           <div class="field" style="grid-column:1 / -1;">
             <label>Retry-as-unlimited override (opt.)</label>
             <select data-f="retryAsUnlimited" data-idx="${i}">
@@ -4748,7 +4762,7 @@
           status: src.status || 'active', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
           burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
           tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
-          freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '',
+          freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true,
           retryAsUnlimited: typeof src.retryAsUnlimited === 'boolean' ? String(src.retryAsUnlimited) : '',
           finishAfterDisconnect: typeof src.finishAfterDisconnect === 'boolean' ? String(src.finishAfterDisconnect) : '',
           basis: ['points', 'tokens', 'both'].includes(src.basis) ? src.basis : '',
@@ -4784,7 +4798,7 @@
         staleCfgTest(idx);
         // Daily cap only applies to (and is only shown for) literouter hops —
         // re-render so switching provider in/out of literouter shows/hides it.
-        if (field === 'provider') renderHopList();
+        if (field === 'provider' || field === 'status') renderHopList();
       });
     });
 

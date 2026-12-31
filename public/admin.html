@@ -177,7 +177,10 @@
     padding: 14px;
     margin-bottom: 12px;
   }
-  .toolbar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .toolbar-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  .toolbar-grid-selects { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  @media (max-width: 960px) { .toolbar-grid { grid-template-columns: 1fr 1fr; } .toolbar-grid .tb-search { grid-column: 1 / -1; } .toolbar-grid-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .toolbar-grid, .toolbar-grid-selects { grid-template-columns: 1fr; } }
   .toolbar-field label, .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-dim); margin-bottom: 5px; }
   .toolbar-field input, .toolbar-field select { width: 100%; }
   .toolbar-field input { font-family: var(--font-mono); }
@@ -1006,10 +1009,20 @@
     <div class="user-only" id="mine-editor" hidden></div>
     <div class="models-toolbar">
       <div class="toolbar-grid">
-        <div class="toolbar-field" style="grid-column: span 2;">
+        <div class="toolbar-field tb-search">
           <label for="filter-search">🔍 Search</label>
-          <input type="text" id="filter-search" placeholder="Search id, model slug, provider, notes, status, tags…">
+          <input type="text" id="filter-search" placeholder="id, slug, provider, notes, status…">
         </div>
+        <div class="toolbar-field">
+          <label for="filter-include">➕ Include tokens</label>
+          <input type="text" id="filter-include" placeholder="deepseek, provider:nvidia">
+        </div>
+        <div class="toolbar-field">
+          <label for="filter-exclude">➖ Exclude tokens</label>
+          <input type="text" id="filter-exclude" placeholder="experimental, paid">
+        </div>
+      </div>
+      <div class="toolbar-grid-selects">
         <div class="toolbar-field">
           <label for="filter-provider">🏢 Provider</label>
           <select id="filter-provider"><option value="all">🌐 All providers</option></select>
@@ -1031,14 +1044,6 @@
             <option value="ctx-desc">📐 Largest context first</option>
             <option value="out-desc">📤 Largest max output</option>
           </select>
-        </div>
-        <div class="toolbar-field">
-          <label for="filter-include">➕ Include tokens</label>
-          <input type="text" id="filter-include" placeholder="e.g. deepseek provider:nvidia">
-        </div>
-        <div class="toolbar-field">
-          <label for="filter-exclude">➖ Exclude tokens</label>
-          <input type="text" id="filter-exclude" placeholder="e.g. experimental credits">
         </div>
       </div>
       <div class="cap-filter-rows">
@@ -2105,13 +2110,15 @@
       providerCounts[i.entry.provider] = (providerCounts[i.entry.provider] || 0) + 1;
       familyCounts[i.family] = (familyCounts[i.family] || 0) + 1;
     });
+    const providersByCount = providers.slice().sort((a, b) => (providerCounts[b] || 0) - (providerCounts[a] || 0) || a.localeCompare(b));
+    const familiesByCount = families.slice().sort((a, b) => (familyCounts[b] || 0) - (familyCounts[a] || 0) || a.localeCompare(b));
     const providerSelect = $('#filter-provider');
     const limitSelect = $('#filter-limit');
     const familySelect = $('#filter-family');
     if (!providerSelect.dataset.ready) {
-      providerSelect.innerHTML = `<option value="all">🌐 All providers (${items.length})</option>` + providers.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(PROVIDER_LABELS[v] || v)} (${providerCounts[v] || 0})</option>`).join('');
+      providerSelect.innerHTML = `<option value="all">🌐 All providers (${items.length})</option>` + providersByCount.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(PROVIDER_LABELS[v] || v)} (${providerCounts[v] || 0})</option>`).join('');
       limitSelect.innerHTML = '<option value="all">All pools</option>' + limits.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(POOL_LABELS[v] || v)}</option>`).join('');
-      familySelect.innerHTML = '<option value="all">All families</option>' + families.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)} (${familyCounts[v] || 0})</option>`).join('');
+      familySelect.innerHTML = `<option value="all">All families (${familiesByCount.length})</option>` + familiesByCount.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)} (${familyCounts[v] || 0})</option>`).join('');
       providerSelect.dataset.ready = limitSelect.dataset.ready = familySelect.dataset.ready = '1';
       {   // put the filters back the way they were last time (an option that no longer exists is simply ignored)
         const sf = savedPrefs.filters || {};

@@ -395,6 +395,8 @@
   .badge.privacy-train { color: #FBBF24; background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.3); }
   .badge.health-chip { color: var(--text-dim); background: rgba(255,255,255,.04); border-color: var(--border); font-family: var(--font-mono); font-size: 10px; }
   .cap-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .cap-icons { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1; padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.04); border: 1px solid var(--border); }
+  .cap-icons span { cursor: help; }
   .cap-pill { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); line-height: 1.35; }
   .cap-pill.on { color: var(--free); border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.08); }
   .cap-pill.off { color: var(--text-faint); opacity: .55; }
@@ -1580,6 +1582,26 @@
     if (out.length && out.every(x => x === 'audio')) return 'tts';
     return 'chat';
   }
+  function renderCapIcons(entry, kind) {
+    const c = modelCapsClient(entry);
+    const ins = new Set((c.input || []).map(x => String(x).toLowerCase()));
+    const outs = new Set((c.output || []).map(x => String(x).toLowerCase()));
+    const icons = [];
+    const add = (ch, title) => icons.push(`<span title="${escapeHtml(title)}">${ch}</span>`);
+    if (kind === 'music') add('🎵', 'Music / audio generation');
+    if (kind === 'classifier') add('🛡️', 'Classifier / safety guard');
+    if (kind === 'embedding') add('🧭', 'Embedding / rerank');
+    if (ins.has('image')) add('🖼️', 'Accepts images');
+    if (ins.has('pdf')) add('📄', 'Accepts PDFs');
+    if (ins.has('audio')) add('🎤', 'Accepts audio (STT / audio input)');
+    if (ins.has('video')) add('🎬', 'Accepts video');
+    if (outs.has('image')) add('🎨', 'Outputs images');
+    if (outs.has('audio') && kind !== 'music') add('🔊', 'Outputs audio (TTS / speech)');
+    if (outs.has('video')) add('📹', 'Outputs video');
+    if (c.reasoning === true) add('🧠', 'Supports reasoning');
+    if (c.tools === true) add('🔧', 'Supports tool calling');
+    return icons.length ? `<span class="cap-icons" aria-label="Extra capabilities">${icons.join('')}</span>` : '';
+  }
   function renderCapsRow(entry) {
     const c = modelCapsClient(entry);
     if (!c.input && c.tools === null && c.reasoning === null) return '';
@@ -2346,6 +2368,7 @@
     return `<div class="model-card" data-id="${escapeHtml(id)}">
       <div class="model-card-top">
         <span class="model-id copyable" data-copy="${escapeHtml(id)}" title="Click to copy">${escapeHtml(id)}</span>
+        ${renderCapIcons(entry, item.kind)}
         <span class="badge ${entry.status || 'active'}"${entry.status === 'deprecated' && entry.deprecatedVerified ? ' title="Verified deprecated — hidden unless you explicitly search or filter for deprecated"' : ''}>${entry.status || 'active'}${entry.status === 'deprecated' && entry.deprecatedVerified ? ' ✓' : ''}</span>
         ${item.kind && item.kind !== 'chat' ? `<span class="badge rate-limited" title="Model modality / task kind">${escapeHtml(MODEL_KIND_LABELS[item.kind] || item.kind)}</span>` : ''}
         <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>

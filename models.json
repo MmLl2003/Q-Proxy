@@ -42,18 +42,6 @@
     "tpm": 16000,
     "rpd": 14400
   },
-  "gemma-4-31b-nv": {
-    "model": "google/gemma-4-31b-it",
-    "provider": "nvidia",
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "timeoutMs": 30000,
-    "reasoning": {
-      "enable_thinking": true
-    },
-    "reasoningSchema": "chat-template-thinking-toggle",
-    "notes": "DEPRECATED 2026-11-27: HTTP 410, end of life 2026-11-24."
-  },
   "gemma-4-31b-or": {
     "model": "google/gemma-4-31b-it:free",
     "provider": "openrouter",
@@ -75,27 +63,15 @@
     "limitType": "rate-limited",
     "tpmLimit": 14000,
     "notes": "Bundle built by copying already-defined models in as a starting point (google -> nvidia -> openrouter), then left as-is. Literouter left out on purpose — its Gemma slug's version isn't confirmed to actually be Gemma 4.",
-    "fallback": {
-      "model": "google/gemma-4-31b-it",
-      "provider": "nvidia",
-      "status": "deprecated",
-      "limitType": "rate-limited",
-      "timeoutMs": 30000,
-      "reasoning": {
-        "enable_thinking": true
-      },
-      "reasoningSchema": "chat-template-thinking-toggle",
-      "fallback": {
-        "model": "google/gemma-4-31b-it:free",
-        "provider": "openrouter",
-        "status": "active",
-        "limitType": "rate-limited"
-      },
-      "notes": "DEPRECATED 2026-11-27: HTTP 410, end of life 2026-11-24 (the nvidia gemma-4-31b-it is gone)."
-    },
     "rpd": 14400,
     "rpm": 30,
-    "tpm": 16000
+    "tpm": 16000,
+    "fallback": {
+      "model": "google/gemma-4-31b-it:free",
+      "provider": "openrouter",
+      "status": "active",
+      "limitType": "rate-limited"
+    }
   },
   "gemma-4-26b": {
     "custom": true,
@@ -142,15 +118,8 @@
     "rpm": 5,
     "tpm": 250000
   },
-  "gpt-oss-20b-nv": {
-    "model": "openai/gpt-oss-20b",
-    "provider": "nvidia",
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: HTTP 410, end of life 2026-11-18."
-  },
   "gemini-3.8-flash-g": {
-    "model": "models/gemini-3.8-flash",
+    "model": "gemini-3.8-flash",
     "provider": "google",
     "status": "active",
     "limitType": "rate-limited",
@@ -159,7 +128,7 @@
     "rpd": 20
   },
   "gemini-3.7-flash-g": {
-    "model": "models/gemini-3.7-flash",
+    "model": "gemini-3.7-flash",
     "provider": "google",
     "status": "active",
     "limitType": "rate-limited",
@@ -167,15 +136,8 @@
     "tpm": 250000,
     "rpd": 20
   },
-  "deepseek-v4.1-flash-nv": {
-    "model": "deepseek-ai/deepseek-v4.1-flash",
-    "provider": "nvidia",
-    "status": "deprecated",
-    "limitType": "unlimited",
-    "notes": "DEPRECATED 2026-11-27: HTTP 410, end of life."
-  },
   "gemini-3.6-flash-g": {
-    "model": "models/gemini-3.6-flash",
+    "model": "gemini-3.6-flash",
     "provider": "google",
     "reasoningSchema": null,
     "reasoning": {},
@@ -256,7 +218,7 @@
     "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "provider": "nvidia",
     "status": "active",
-    "limitType": "rate-limited",
+    "limitType": "unlimited",
     "reasoningSchema": "thinking-and-effort",
     "reasoning": {
       "thinking_toggle": true
@@ -303,7 +265,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "deepseek-v3.1-free-lr": {
     "model": "deepseek-v3.1:free",
@@ -319,7 +282,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "deepseek-v4-flash-cheap-free-lr": {
     "model": "deepseek-v4-flash-cheap:free",
@@ -327,7 +291,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "deepseek-v4-flash-free-lr": {
     "model": "deepseek-v4-flash:free",
@@ -335,7 +300,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "deepseek-v4.1-flash-1017-free-lr": {
     "model": "deepseek-v4.1-flash-1017:free",
@@ -353,8 +319,7 @@
     "reasoning": {},
     "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
-    "limitType": "rate-limited",
-    "dailyCap": 100
+    "limitType": "rate-limited"
   },
   "deepseek-v4.1-flash-free-lr": {
     "model": "deepseek-v4.1-flash:free",
@@ -363,8 +328,7 @@
     "reasoning": {},
     "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
-    "limitType": "rate-limited",
-    "dailyCap": 100
+    "limitType": "rate-limited"
   },
   "minimax-m2.5-free-lr": {
     "model": "minimax-m2.5:free",
@@ -380,7 +344,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "qwen3-next-80b-a3b-instruct-free-lr": {
     "model": "qwen3-next-80b-a3b-instruct:free",
@@ -412,7 +377,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "minimax-m3.1-flash-free-lr": {
     "model": "minimax-m3.1-flash:free",
@@ -429,7 +395,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "kimi-k2.6-cheap-free-lr": {
     "model": "kimi-k2.6-cheap:free",
@@ -437,7 +404,8 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
   },
   "llama-3.3-70b-instruct-free-lr": {
     "model": "llama-3.3-70b-instruct:free",
@@ -543,60 +511,13 @@
     "tpm": 250000,
     "rpd": 500
   },
-  "bigcode-starcoder2-15b-nv": {
-    "model": "bigcode/starcoder2-15b",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: code-completion model (needs /v1/completions); HTTP 404 on chat.",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "fastino-gliner2-pii-nv": {
-    "model": "fastino/gliner2-pii",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: PII extraction model, needs labels (HTTP 422 on chat).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "json"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "google-gemma-3-12b-it-nv": {
-    "model": "google/gemma-3-12b-it",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: HTTP 404 \"function not found for account\"."
-  },
   "stepfun-ai-step-5-preview-nv": {
     "model": "stepfun-ai/step-5-preview",
     "provider": "nvidia",
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "unlimited"
   },
   "nvidia-riva-translate-4b-instruct-v2-nv": {
     "model": "nvidia/riva-translate-4b-instruct-v2",
@@ -604,7 +525,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "unlimited"
   },
   "poolside-laguna-xs-2.1-nv": {
     "model": "poolside/laguna-xs-2.1",
@@ -612,26 +533,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "snowflake-arctic-embed-l-nv": {
-    "model": "snowflake/arctic-embed-l",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
+    "limitType": "unlimited"
   },
   "nvidia-nemotron-3.5-lightning-30b-a3b-nv": {
     "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -639,84 +541,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "nvidia-nv-embedqa-mistral-7b-v2-nv": {
-    "model": "nvidia/nv-embedqa-mistral-7b-v2",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "nvidia-nvclip-nv": {
-    "model": "nvidia/nvclip",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: image/text embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "nvidia-nemotron-3.5-content-safety-nv": {
-    "model": "nvidia/nemotron-3.5-content-safety",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: classifier; HTTP 404 \"function not found for account\".",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "nvidia-nemotron-3.5-embed-8b-nv": {
-    "model": "nvidia/nemotron-3.5-embed-8b",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
+    "limitType": "unlimited"
   },
   "nvidia-nemotron-3-ultra-550b-a55b-nv": {
     "model": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -724,7 +549,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "unlimited"
   },
   "nvidia-nemotron-3.5-bolt-e4b-nv": {
     "model": "nvidia/nemotron-3.5-bolt-e4b",
@@ -732,26 +557,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "nvidia-nemotron-3.5-embed-1b-nv": {
-    "model": "nvidia/nemotron-3.5-embed-1b",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
+    "limitType": "unlimited"
   },
   "nvidia-nemotron-3-nano-omni-30b-a3b-reasoning-nv": {
     "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -759,46 +565,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "nvidia-llama-3.2-nv-embedqa-1b-v1-nv": {
-    "model": "nvidia/llama-3.2-nv-embedqa-1b-v1",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "nvidia-llama-3.2-nemoretriever-1b-vlm-embed-v1-nv": {
-    "model": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text",
-        "image"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
+    "limitType": "unlimited"
   },
   "nvidia-llama-3.1-nemotron-safety-guard-8b-v3-nv": {
     "model": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
@@ -806,26 +573,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "nvidia-llama-3.1-nemoguard-8b-topic-control-nv": {
-    "model": "nvidia/llama-3.1-nemoguard-8b-topic-control",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: backend crash (TensorRT-LLM CUDA illegal memory access, HTTP 500) on every attempt.",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "text"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
+    "limitType": "unlimited"
   },
   "nvidia-ising-calibration-1.5-31b-nv": {
     "model": "nvidia/ising-calibration-1.5-31b",
@@ -833,74 +581,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "nvidia-embed-qa-4-nv": {
-    "model": "nvidia/embed-qa-4",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: embeddings model, not reachable through chat completions (404).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "embedding"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "nvidia-cosmos-reason2-8b-nv": {
-    "model": "nvidia/cosmos-reason2-8b",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: HTTP 404, superseded by cosmos3.",
-    "info": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ],
-      "tools": false,
-      "reasoning": true
-    }
-  },
-  "nvidia-ai-synthetic-video-detector-nv": {
-    "model": "nvidia/ai-synthetic-video-detector",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: video scorer, not a chat model (500 then 429 loop).",
-    "info": {
-      "input": [
-        "video"
-      ],
-      "output": [
-        "score"
-      ],
-      "tools": false,
-      "reasoning": false
-    }
-  },
-  "mistralai-mistral-large-4-1t-a52b-nv": {
-    "model": "mistralai/mistral-large-4-1t-a52b",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "unlimited"
   },
   "minimaxai-minimax-m3.1-flash-nv": {
     "model": "minimaxai/minimax-m3.1-flash",
@@ -908,34 +589,7 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
-  },
-  "google-gemma-3-4b-it-nv": {
-    "model": "google/gemma-3-4b-it",
-    "provider": "nvidia",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: HTTP 404 \"function not found for account\"."
-  },
-  "clef-amd": {
-    "model": "Clef",
-    "provider": "amd",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: not a chat model: AMD says call /v1/systemone (HTTP 400)."
-  },
-  "d3-amd": {
-    "model": "d3",
-    "provider": "amd",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: not a chat model: AMD says call /v1/systemone (HTTP 400)."
+    "limitType": "unlimited"
   },
   "gemma-4-31b-it-amd": {
     "model": "Gemma-4-31B-IT",
@@ -985,15 +639,6 @@
     "status": "active",
     "limitType": "rate-limited"
   },
-  "d3-flash-amd": {
-    "model": "d3-flash",
-    "provider": "amd",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "limitType": "rate-limited",
-    "notes": "DEPRECATED 2026-11-27: not a chat model: AMD says call /v1/systemone (HTTP 400)."
-  },
   "hy4-flash-amd": {
     "model": "Hy4-flash",
     "provider": "amd",
@@ -1034,8 +679,9 @@
     "provider": "openrouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
+    "status": "deprecated",
+    "limitType": "rate-limited",
+    "notes": "DEPRECATED 2026-12-23: music generation model, not a chat completions model."
   },
   "liquid-lfm-3-1.7b-free-or": {
     "model": "liquid/lfm-3-1.7b:free",
@@ -1214,36 +860,22 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
+    "status": "deprecated",
+    "limitType": "rate-limited",
+    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model."
   },
   "meta-llama-llama-prompt-guard-2-22m-gq": {
     "model": "meta-llama/llama-prompt-guard-2-22m",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
+    "status": "deprecated",
+    "limitType": "rate-limited",
+    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model."
   },
   "openai-gpt-oss-20b-gq": {
     "model": "openai/gpt-oss-20b",
     "provider": "groq",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
-  },
-  "caw-glm-5.3-flash-thinking-free-cr": {
-    "model": "caw/glm-5.3-flash-thinking:free",
-    "provider": "crowllm",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "active",
-    "limitType": "rate-limited"
-  },
-  "hy4-flash-free-cr": {
-    "model": "hy4-flash:free",
-    "provider": "crowllm",
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
@@ -1255,6 +887,167 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "limitType": "rate-limited"
+    "limitType": "rate-limited",
+    "dailyCap": 100
+  },
+  "starcoder2-15b-nv": {
+    "model": "bigcode/starcoder2-15b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "inkling-2-small-nv": {
+    "model": "thinkingmachines/inkling-2-small",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "inkling-2-mini-nv": {
+    "model": "thinkingmachines/inkling-2-mini",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "arctic-embed-l-nv": {
+    "model": "snowflake/arctic-embed-l",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "qwen4-35b-a3b-nv": {
+    "model": "qwen/qwen4-35b-a3b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "pplx-decider-v1.3-nv": {
+    "model": "perplexity-ai/pplx-decider-v1.3",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "nvclip-nv": {
+    "model": "nvidia/nvclip",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "nv-embedqa-mistral-7b-v2-nv": {
+    "model": "nvidia/nv-embedqa-mistral-7b-v2",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "nemotron-3.5-embed-8b-nv": {
+    "model": "nvidia/nemotron-3.5-embed-8b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "nemotron-3.5-embed-1b-nv": {
+    "model": "nvidia/nemotron-3.5-embed-1b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "nemotron-3.5-decision-8b-nv": {
+    "model": "nvidia/nemotron-3.5-decision-8b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "llama-3.2-nv-embedqa-1b-v1-nv": {
+    "model": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "llama-3.2-nemoretriever-1b-vlm-embed-v1-nv": {
+    "model": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "llama-3.1-nemoguard-8b-topic-control-nv": {
+    "model": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "embed-qa-4-nv": {
+    "model": "nvidia/embed-qa-4",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "cosmos-reason2-8b-nv": {
+    "model": "nvidia/cosmos-reason2-8b",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "ai-synthetic-video-detector-nv": {
+    "model": "nvidia/ai-synthetic-video-detector",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "gemma-3-4b-it-nv": {
+    "model": "google/gemma-3-4b-it",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "gemma-3-12b-it-nv": {
+    "model": "google/gemma-3-12b-it",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
+  },
+  "gliner2-pii-nv": {
+    "model": "fastino/gliner2-pii",
+    "provider": "nvidia",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "limitType": "unlimited"
   }
 }

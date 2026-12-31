@@ -1771,6 +1771,7 @@
       // (Other providers share one pool across models, so they are shown differently above.)
       const g = lastGoogleUsage.find(m => m.model === hop.model);
       if (!g || !g.keys.length) return '';
+      if (g.keys.length === 1 && (hop.rpm || hop.tpm || hop.rpd)) return ''; // single key: LIMITS row already shows RPM/TPM/RPD!
       if (!(g.rpm || g.tpm || g.rpd)) return `<div class="hop-keys">${g.keys.length} key${g.keys.length === 1 ? '' : 's'} · no limits set, usage not tracked</div>`;
       // One block per key, three labelled meters each. The number you care about (used) is big, the limit is the bar's end.
       // Nothing here warns that a key is "finished": rpm / rpd running out never blocks a request, only the token limit does.

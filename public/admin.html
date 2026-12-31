@@ -2180,6 +2180,13 @@
   let lastLiterouterPremiumPool = [];
   let lastGoogleUsage = [];
   let lastKeyPools = [];
+  let lastAmdPricing = {};
+  function amdPriceLine(model) {
+    const p = lastAmdPricing && (lastAmdPricing[model] || lastAmdPricing[String(model || '').replace(/-\d{4}$/, '')]);
+    if (!p) return '';
+    const f = x => +(Number(x || 0) * 1e6).toFixed(4);
+    return `${f(p.prompt)} in · ${f(p.completion)} out${p.cacheRead ? ` · ${f(p.cacheRead)} cache` : ''} pts / 1M`;
+  }
   const openKeyPools = new Set();   // pools the user has expanded (kept across refreshes)
   let lastModelCards = {};
   function renderModelCard(item) {
@@ -2222,6 +2229,7 @@
         <div class="model-meta-row"><span class="model-meta-k">Model slug</span><span class="model-meta-v">${escapeHtml(entry.model || 'n/a')}</span></div>
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
         ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v">${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
+        ${entry.provider === 'amd' && amdPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(amdPriceLine(entry.model))}</span></div>` : ''}
         <div class="model-meta-row"><span class="model-meta-k">Model group</span><span class="model-meta-v">${escapeHtml(item.family)}</span></div>
         ${fallbackCountRow}
         ${fallbackRow}
@@ -2483,7 +2491,7 @@
         <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">${Number(k.requests || 0)} req · ${Number(k.inputTokens || 0).toLocaleString()} in · ${Number(k.outputTokens || 0).toLocaleString()} out${k.cachedTokens ? ` · ${Number(k.cachedTokens).toLocaleString()} cached` : ''}</span></div>`;
       }).join('');
       cards.push(`<div class="usage-card"><h3>AMD Token Factory</h3>
-        <div class="usage-row"><span class="k">Base RPM / Reset</span><span class="v">4 RPM · 16:00 UTC</span></div>
+        <div class="usage-row"><span class="k">Base RPM / Reset</span><span class="v">4 RPM · 16:00 UTC${lastProviderResets.amd?.resetsAt ? ` (${formatCountdown(Math.max(0, new Date(lastProviderResets.amd.resetsAt).getTime() - Date.now()))})` : ''}</span></div>
         ${rows}
       </div>`);
     }
@@ -2607,6 +2615,8 @@
         lastLiterouterPremiumPool = usageRes.literouterPremiumPool || [];
         lastGoogleUsage = usageRes.googleUsage || [];
         lastKeyPools = usageRes.keyPools || [];
+    lastAmdPricing = usageRes.amdModelPricing || {};
+        lastAmdPricing = usageRes.amdModelPricing || {};
         renderQuickUsage(currentModels, lastUsageList);
         renderUsage(usageRes);
       }
@@ -5311,6 +5321,7 @@
     lastLiterouterPremiumPool = usageRes.literouterPremiumPool || [];
     lastGoogleUsage = usageRes.googleUsage || [];
     lastKeyPools = usageRes.keyPools || [];
+    lastAmdPricing = usageRes.amdModelPricing || {};
     renderFilterControls(modelsRes.models);
     const usageIndex = buildUsageIndex(usageRes.providerUsage);
     renderStats(modelsRes.models);

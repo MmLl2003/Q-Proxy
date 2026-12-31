@@ -1967,7 +1967,8 @@ function providerResetInfo() {
   return {
     literouter: { resetsAt: nextLiterouterResetAt().toISOString(), boundary: '00:00 GMT+7', resetUtcHour: LITEROUTER_RESET_UTC_HOUR },
     openrouter: { resetsAt: nextOpenRouterResetAt().toISOString(), boundary: '00:00 UTC', resetUtcHour: OPENROUTER_RESET_UTC_HOUR },
-    google: { resetsAt: nextGoogleResetAt().toISOString(), boundary: 'midnight Pacific Time (RPD only; RPM/TPM reset every minute)', timezone: 'America/Los_Angeles' }
+    google: { resetsAt: nextGoogleResetAt().toISOString(), boundary: 'midnight Pacific Time (RPD only; RPM/TPM reset every minute)', timezone: 'America/Los_Angeles' },
+    amd: { resetsAt: nextUtcHourResetAt(AMD_RESET_UTC_HOUR).toISOString(), boundary: '00:00 Beijing time (UTC+8)', resetUtcHour: AMD_RESET_UTC_HOUR }
   };
 }
 
@@ -4512,6 +4513,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     googleUseLog: googleUseLog.slice(-50).reverse(),
     googleCalibration: Object.fromEntries(Object.entries(googleCalibration).map(([m, c]) => [m, { requests: c.n, estimated: c.est, actual: c.actual, ratio: c.est ? +(c.actual / c.est).toFixed(3) : null }])),
     amdPointsPool: amdPointsSnapshot(),
+    amdModelPricing,
     providerResets: providerResetInfo()
   });
 });

@@ -994,8 +994,8 @@
           <select id="filter-status"><option value="all">All statuses</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-limit">Limit type</label>
-          <select id="filter-limit"><option value="all">All limits</option></select>
+          <label for="filter-limit">Pool type</label>
+          <select id="filter-limit"><option value="all">All pools</option></select>
         </div>
         <div class="toolbar-field">
           <label for="filter-family">Model family</label>
@@ -1529,8 +1529,8 @@
       `provider:${entry.provider || 'unknown'}`,
       `family:${family}`,
       `status:${entry.status || 'active'}`,
-      `limit:${entry.limitType || 'rate-limited'}`,
-      `tier:${cls.tier}`
+      `pool:${cls.poolType}`,
+      `scarcity:${cls.tier}`
     ];
     if (cls.privacy === 'may-train') tags.push('privacy:may-train');
     if (entry.reasoningSchema) tags.push(`reasoning:${entry.reasoningSchema}`);
@@ -1543,13 +1543,13 @@
       id,
       entry.provider,
       entry.status,
-      entry.limitType,
+      entry.poolType || entry.limitType,
       entry.reasoningSchema || '',
       entry.notes || '',
       derived.family,
       derived.tags.join(' ')
     ];
-    hops.forEach(h => parts.push(h.model || '', h.provider || '', h.notes || '', h.status || '', h.limitType || '', h.reasoningSchema || ''));
+    hops.forEach(h => parts.push(h.model || '', h.provider || '', h.notes || '', h.status || '', h.poolType || h.limitType || '', h.reasoningSchema || ''));
     return parts.join(' ').toLowerCase();
   }
 
@@ -1580,7 +1580,7 @@
       if (!canSee(e)) return false;
       if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
       if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
-      if (filterState.limitType !== 'all' && (e.limitType || 'rate-limited') !== filterState.limitType) return false;
+      if (filterState.limitType !== 'all' && classifyHopClient(e).poolType !== filterState.limitType) return false;
       if (filterState.family !== 'all' && item.family !== filterState.family) return false;
       if (filterState.search && !item.search.includes(filterState.search)) return false;
       for (const tag of filterState.tags) if (!item.tagsSet.has(tag)) return false;
@@ -1830,7 +1830,7 @@
     const items = buildModelItems(models);
     const providers = Array.from(new Set(items.map(i => i.entry.provider))).sort();
     const statuses = Array.from(new Set(items.map(i => i.entry.status || 'active'))).sort();
-    const limits = Array.from(new Set(items.map(i => i.entry.limitType || 'rate-limited'))).sort();
+    const limits = Array.from(new Set(items.map(i => classifyHopClient(i.entry).poolType))).sort();
     const families = Array.from(new Set(items.map(i => i.family))).sort();
 
     const providerSelect = $('#filter-provider');
@@ -1898,7 +1898,7 @@
     if (filterState.search) chips.push(`<span class="filter-chip">search:${escapeHtml(filterState.search)}<button data-clear-field="search">✕</button></span>`);
     if (filterState.provider !== 'all') chips.push(`<span class="filter-chip">provider:${escapeHtml(filterState.provider)}<button data-clear-field="provider">✕</button></span>`);
     if (filterState.status !== 'all') chips.push(`<span class="filter-chip">status:${escapeHtml(filterState.status)}<button data-clear-field="status">✕</button></span>`);
-    if (filterState.limitType !== 'all') chips.push(`<span class="filter-chip">limit:${escapeHtml(filterState.limitType)}<button data-clear-field="limit">✕</button></span>`);
+    if (filterState.limitType !== 'all') chips.push(`<span class="filter-chip">pool:${escapeHtml(filterState.limitType)}<button data-clear-field="limit">✕</button></span>`);
     if (filterState.family !== 'all') chips.push(`<span class="filter-chip">family:${escapeHtml(filterState.family)}<button data-clear-field="family">✕</button></span>`);
     if (filterState.includeTokens.length) chips.push(`<span class="filter-chip">include:${escapeHtml(filterState.includeTokens.join(', '))}<button data-clear-field="include">✕</button></span>`);
     if (filterState.excludeTokens.length) chips.push(`<span class="filter-chip">exclude:${escapeHtml(filterState.excludeTokens.join(', '))}<button data-clear-field="exclude">✕</button></span>`);
@@ -2198,7 +2198,7 @@
     const tags = item.tags.map(tag => `<button class="model-tag ${filterState.tags.has(tag) ? 'active' : ''}" type="button" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('');
     const cls = classifyHopClient(entry);
     const tierText = cls.realMoney ? 'REAL MONEY' : (cls.poolType === 'practically-paid' && cls.isProtected ? 'PRACTICALLY PAID' : cls.tier.toUpperCase());
-    const tierTitle = `Effective tier: ${cls.tier}${cls.binding ? ' · ' + cls.binding : ''}${cls.effectiveMaxPrompt ? ' · max prompt ~' + cls.effectiveMaxPrompt.toLocaleString() : ''}`;
+    const tierTitle = `Effective scarcity: ${cls.tier}${cls.binding ? ' · ' + cls.binding : ''}${cls.effectiveMaxPrompt ? ' · max prompt ~' + cls.effectiveMaxPrompt.toLocaleString() : ''}`;
     const healthChip = hopHealthChip(entry);
     return `<div class="model-card" data-id="${escapeHtml(id)}">
       <div class="model-card-top">
@@ -3624,7 +3624,7 @@
   let editingCustomFlag = false; // top-level "custom bundle" flag for the entry being edited
 
   function emptyHop() {
-    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', limitType: 'unlimited', poolType: '', privacy: '', burnsOnFail: '', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
+    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
   }
 
   function normalizeReasoningForSchema(h) {
@@ -4184,8 +4184,8 @@
         reasoningLocks: cur.reasoningLocks && typeof cur.reasoningLocks === 'object' ? JSON.parse(JSON.stringify(cur.reasoningLocks)) : {},
         reasoningOffValue: typeof cur.reasoningOffValue === 'string' ? cur.reasoningOffValue : '',
         reasoningThinkingOff: cur.reasoningThinkingOff === true,
-        status: cur.status || 'active', limitType: cur.limitType || 'rate-limited', notes: cur.notes || '',
-        poolType: cur.poolType || '', privacy: cur.privacy || '',
+        status: cur.status || 'active', notes: cur.notes || '',
+        poolType: cur.poolType || classifyHopClient(cur).poolType, privacy: cur.privacy || '',
         burnsOnFail: typeof cur.burnsOnFail === 'boolean' ? String(cur.burnsOnFail) : '',
         spendableOverride: cur.spendableOverride === true,
         tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '',
@@ -4205,7 +4205,7 @@
     let result = null;
     for (let i = hops.length - 1; i >= 0; i--) {
       const h = hops[i];
-      const entry = { model: h.model.trim(), provider: h.provider, status: h.status, limitType: h.limitType };
+      const entry = { model: h.model.trim(), provider: h.provider, status: h.status, poolType: h.poolType || ((h.provider === 'nvidia' || h.provider === 'zai') ? 'unlimited' : 'renewable') };
       if (h.reasoningSchema) {
         entry.reasoningSchema = h.reasoningSchema;
         entry.reasoning = { ...(h.reasoning || {}) };
@@ -4229,7 +4229,6 @@
       if (Object.keys(lk).length) entry.reasoningLocks = lk;
       if (h.reasoningSchema && h.reasoningOffValue) { entry.reasoningOffValue = h.reasoningOffValue; if (h.reasoningThinkingOff === true) entry.reasoningThinkingOff = true; }
       if (h.notes && h.notes.trim()) entry.notes = h.notes.trim();
-      if (['renewable', 'accumulating', 'practically-paid', 'paid', 'unlimited'].includes(h.poolType)) entry.poolType = h.poolType;
       if (['no-train', 'may-train'].includes(h.privacy)) entry.privacy = h.privacy;
       if (h.burnsOnFail === 'true') entry.burnsOnFail = true;
       else if (h.burnsOnFail === 'false') entry.burnsOnFail = false;
@@ -4613,8 +4612,7 @@
           ${h._testOpen ? renderTestArea(h, i) : `${renderReasoningNormal(h, i)}
           ${renderCfgTest(h, i)}`}
           <div class="field"><label>Status</label><select data-f="status" data-idx="${i}">${['active', 'experimental', 'deprecated', 'disabled'].map(st => `<option value="${st}" ${h.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
-          <div class="field"><label>Limit type</label><select data-f="limitType" data-idx="${i}">${['rate-limited', 'credits', 'unlimited', 'paid'].map(st => `<option value="${st}" ${h.limitType === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
-          <div class="field"><label title="Renewability / protection tier. Practically paid = non-renewable free permanent/welcome/referral credits (protected just like paid unless spendable override is checked).">Pool / renewability (opt.)</label><select data-f="poolType" data-idx="${i}"><option value="" ${h.poolType === '' ? 'selected' : ''}>Auto (from limit type)</option><option value="unlimited" ${h.poolType === 'unlimited' ? 'selected' : ''}>Unlimited (∞)</option><option value="renewable" ${h.poolType === 'renewable' ? 'selected' : ''}>Renewable (use-or-lose reset)</option><option value="accumulating" ${h.poolType === 'accumulating' ? 'selected' : ''}>Accumulating (free rollover)</option><option value="practically-paid" ${h.poolType === 'practically-paid' ? 'selected' : ''}>Practically paid (finite rollover)</option><option value="paid" ${h.poolType === 'paid' ? 'selected' : ''}>Paid (REAL MONEY)</option></select></div>
+          <div class="field"><label title="Renewability / protection tier. Practically paid = non-renewable free permanent/welcome/referral credits (protected just like paid unless spendable override is checked).">Pool / renewability</label><select data-f="poolType" data-idx="${i}"><option value="unlimited" ${h.poolType === 'unlimited' ? 'selected' : ''}>Unlimited (∞)</option><option value="renewable" ${h.poolType === 'renewable' ? 'selected' : ''}>Renewable (use-or-lose reset)</option><option value="accumulating" ${h.poolType === 'accumulating' ? 'selected' : ''}>Accumulating (free rollover)</option><option value="practically-paid" ${h.poolType === 'practically-paid' ? 'selected' : ''}>Practically paid (finite rollover)</option><option value="paid" ${h.poolType === 'paid' ? 'selected' : ''}>Paid (REAL MONEY)</option></select></div>
           <div class="field"><label title="Whether free-tier prompts/replies may be logged or used for training.">Data privacy (opt.)</label><select data-f="privacy" data-idx="${i}"><option value="" ${h.privacy === '' ? 'selected' : ''}>Auto (${h.provider === 'google' ? 'may-train' : 'unknown'})</option><option value="no-train" ${h.privacy === 'no-train' ? 'selected' : ''}>No training</option><option value="may-train" ${h.privacy === 'may-train' ? 'selected' : ''}>May train / review</option></select></div>
           <div class="field"><label title="Does a failed/timed-out attempt still consume quota or credits? If Yes, silent hammering is disabled.">Failed try burns quota? (opt.)</label><select data-f="burnsOnFail" data-idx="${i}"><option value="" ${h.burnsOnFail === '' ? 'selected' : ''}>Auto</option><option value="false" ${h.burnsOnFail === 'false' ? 'selected' : ''}>No (safe to retry silently)</option><option value="true" ${h.burnsOnFail === 'true' ? 'selected' : ''}>Yes (careful — no hammering)</option></select></div>
           <div class="field"><label class="check-label" style="margin-top:18px;" title="Use this for huge/expiring non-renewable grants (like a 12-month student credit) that you explicitly want treated as spendable."><input type="checkbox" data-f="spendableOverride" data-idx="${i}" ${h.spendableOverride ? 'checked' : ''}> Spendable override (treat finite grant as usable)</label></div>
@@ -4631,7 +4629,7 @@
           <div class="field" style="grid-column:1 / -1;">
             <label>Retry-as-unlimited override (opt.)</label>
             <select data-f="retryAsUnlimited" data-idx="${i}">
-              <option value="" ${h.retryAsUnlimited === '' ? 'selected' : ''}>Default (auto: on for limitType=unlimited or provider=nvidia)</option>
+              <option value="" ${h.retryAsUnlimited === '' ? 'selected' : ''}>Default (auto: on for poolType=unlimited, nvidia, or zai)</option>
               <option value="true" ${h.retryAsUnlimited === 'true' ? 'selected' : ''}>Force ON — retry this hop up to ~100x on flaky errors before falling back</option>
               <option value="false" ${h.retryAsUnlimited === 'false' ? 'selected' : ''}>Force OFF — try once, then fall back immediately</option>
             </select>
@@ -4685,7 +4683,8 @@
           reasoningThinkingOff: src.reasoningThinkingOff === true,
           reasoningFieldEnabled: src.reasoningFieldEnabled ? JSON.parse(JSON.stringify(src.reasoningFieldEnabled)) : {},
           reasoningFieldTransport: src.reasoningFieldTransport ? JSON.parse(JSON.stringify(src.reasoningFieldTransport)) : {},
-          status: src.status || 'active', limitType: src.limitType || 'rate-limited',
+          status: src.status || 'active', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
+          burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
           tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
           freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '',
           retryAsUnlimited: typeof src.retryAsUnlimited === 'boolean' ? String(src.retryAsUnlimited) : '',

@@ -2536,13 +2536,7 @@ async function isQuotaExhaustedError(err) { return QUOTA_EXHAUSTED_PATTERNS.test
 function classifyHop(pc, sampleTokens = 8000) {
   if (!pc || typeof pc !== 'object') return { poolType: 'renewable', tier: 'budgeted', isProtected: false, realMoney: false, privacy: '', binding: '', effectiveMaxPrompt: null, effectiveRpm: null, rules: [] };
   const l = declaredLimits(pc);
-  let poolType = pc.poolType || '';
-  if (!poolType) {
-    if (pc.limitType === 'paid') poolType = 'paid';
-    else if (pc.limitType === 'unlimited' || pc.provider === 'nvidia') poolType = 'unlimited';
-    else if (pc.limitType === 'credits') poolType = 'practically-paid';
-    else poolType = 'renewable';
-  }
+  let poolType = pc.poolType || ((pc.limitType === 'paid') ? 'paid' : (pc.limitType === 'credits') ? 'practically-paid' : (pc.limitType === 'unlimited' || pc.provider === 'nvidia' || pc.provider === 'zai') ? 'unlimited' : 'renewable');
   const hasNeverResetRule = Array.isArray(pc.limitRules) && pc.limitRules.some(r => r && r.reset === 'never');
   if (hasNeverResetRule && poolType !== 'paid') poolType = 'practically-paid';
   const realMoney = poolType === 'paid';
@@ -2595,8 +2589,8 @@ function isUnlimitedRetryHop(providerConfig) {
   if (typeof providerConfig.retryAsUnlimited === 'boolean') return providerConfig.retryAsUnlimited;
   if (providerConfig.burnsOnFail === true) return false;
   if (classifyHop(providerConfig).isProtected) return false;
-  if (providerConfig.limitType === 'unlimited') return true;
-  if (providerConfig.provider === 'nvidia') return true;
+  if (providerConfig.poolType === 'unlimited' || providerConfig.limitType === 'unlimited') return true;
+  if (providerConfig.provider === 'nvidia' || providerConfig.provider === 'zai') return true;
   if (providerConfig.provider === 'literouter' && isLiterouterPremium(providerConfig)) return false; // pooled cap, not actually unlimited
   if (providerConfig.provider === 'literouter' && providerConfig.dailyCap == null) return true;
   if (hugeLimitsOnly(providerConfig)) return true;   // only huge numbers written on it: nothing realistic to run out of
@@ -3149,8 +3143,9 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         }
         if (cls.tag === 'QUOTA') {
           // a FREE hop answered with a billing message (not "daily limit reached"): the model needs money now
-          if (providerConfig.limitType === 'rate-limited' && BILLING_PATTERNS.test(`${bodyText} ${err.message || ''}`)) noteHopPaid(providerConfig, extractProviderMessage(bodyText) || `HTTP ${status}`);
-          if (!isLastHop) log('WARN', `[QUOTA] ${who} — quota/credits actually exhausted (even though limitType is "${providerConfig.limitType}"), not retrying: ${err.message}`);
+          const clsHopQ = classifyHop(providerConfig);
+          if (!clsHopQ.isProtected && BILLING_PATTERNS.test(`${bodyText} ${err.message || ''}`)) noteHopPaid(providerConfig, extractProviderMessage(bodyText) || `HTTP ${status}`);
+          if (!isLastHop) log('WARN', `[QUOTA] ${who} — quota/credits actually exhausted (poolType="${clsHopQ.poolType}"), not retrying: ${err.message}`);
           attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'failed', reason: 'QUOTA' });
           trackSkip(providerConfig.provider, providerConfig.model, 'QUOTA');
           break;
@@ -5661,7 +5656,7 @@ function nestHops(hops) {
     // Only fill in the two defaults flattenEntry used to guarantee; every
     // other field passes through exactly as it was.
     if (!item.status) item.status = 'active';
-    if (!item.limitType) item.limitType = item.provider === 'nvidia' ? 'unlimited' : 'rate-limited';
+    if (!item.poolType) item.poolType = (item.provider === 'nvidia' || item.provider === 'zai') ? 'unlimited' : 'renewable';
     if (result) item.fallback = result;
     result = item;
   }
@@ -5934,7 +5929,7 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
   if (!SYNCABLE_PROVIDERS.has(provider)) {
     return res.status(400).json({ error: { message: `Provider "${provider}" is not syncable.`, type: 'invalid_request_error', code: 400 } });
   }
-  const { model, id, status, limitType, reasoningOverride } = req.body || {};
+  const { model, id, status, poolType, limitType, reasoningOverride } = req.body || {};
   if (!model || typeof model !== 'string') {
     return res.status(400).json({ error: { message: 'Body must include a string "model".', type: 'invalid_request_error', code: 400 } });
   }
@@ -6010,7 +6005,9 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
     ...(src?.reasoningThinkingOff === true ? { reasoningThinkingOff: true } : {}),
     ...((preset?.notes && !usedDetection) || limitNotes.length ? { notes: [(preset?.notes && !usedDetection) ? preset.notes : null, ...limitNotes].filter(Boolean).join(' ') } : {}),
     status: (status || 'active'),
-    limitType: (limitType || (provider === 'nvidia' ? 'unlimited' : 'rate-limited')),
+    poolType: (poolType || (limitType === 'paid' ? 'paid' : limitType === 'credits' ? 'practically-paid' : (limitType === 'unlimited' || provider === 'nvidia' || provider === 'zai') ? 'unlimited' : 'renewable')),
+    ...((provider === 'nvidia' || provider === 'zai') ? { burnsOnFail: false } : {}),
+    ...(provider === 'google' ? { privacy: 'may-train' } : {}),
     ...limitFields
   };
   let sync;

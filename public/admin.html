@@ -178,7 +178,7 @@
     margin-bottom: 12px;
   }
   .toolbar-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
-  .toolbar-grid-selects { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .toolbar-grid-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
   @media (max-width: 960px) { .toolbar-grid { grid-template-columns: 1fr 1fr; } .toolbar-grid .tb-search { grid-column: 1 / -1; } .toolbar-grid-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 560px) { .toolbar-grid, .toolbar-grid-selects { grid-template-columns: 1fr; } }
   .toolbar-field label, .field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-dim); margin-bottom: 5px; }
@@ -416,6 +416,12 @@
   .cap-chip.st-experimental.on { color: var(--experimental); border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.12); }
   .cap-chip.st-deprecated.on { color: var(--broken); border-color: rgba(248,113,113,.45); background: rgba(248,113,113,.12); }
   .cap-chip.st-disabled.on { color: var(--text); border-color: rgba(148,163,184,.45); background: rgba(148,163,184,.12); }
+  .cap-chip.pool-unlimited.on { color: #60A5FA; border-color: rgba(96,165,250,.45); background: rgba(96,165,250,.12); }
+  .cap-chip.pool-renewable.on { color: #38BDF8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.12); }
+  .cap-chip.pool-accumulating.on { color: #A78BFA; border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.12); }
+  .cap-chip.pool-practically-paid.on { color: #FBBF24; border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.12); }
+  .cap-chip.pool-paid.on { color: #F87171; border-color: rgba(248,113,113,.45); background: rgba(248,113,113,.12); }
+  .chip-cnt { color: var(--text-faint); font-size: 10.5px; margin-left: 2px; font-variant-numeric: tabular-nums; }
   .st-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
   .st-dot.active { background: var(--free); }
   .st-dot.experimental { background: var(--experimental); }
@@ -1037,10 +1043,6 @@
           <select id="filter-provider"><option value="all">🌐 All providers</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-limit">💧 Pool type</label>
-          <select id="filter-limit"><option value="all">All pools</option></select>
-        </div>
-        <div class="toolbar-field">
           <label for="filter-family">🧬 Model family</label>
           <select id="filter-family"><option value="all">All families</option></select>
         </div>
@@ -1057,6 +1059,7 @@
       </div>
       <div class="cap-filter-rows">
         <div class="cap-filter-row" id="filter-statuses" role="group" aria-label="Model status"></div>
+        <div class="cap-filter-row" id="filter-pools" role="group" aria-label="Pool type"></div>
         <div class="cap-filter-row" id="filter-types" role="group" aria-label="Model types"></div>
         <div class="cap-filter-row" id="filter-caps" role="group" aria-label="Capabilities filter"></div>
       </div>
@@ -1414,7 +1417,7 @@
     const d = e.target;
     if (d && d.matches && d.matches('details[data-sync-tier]')) syncTierOpen[d.getAttribute('data-sync-tier')] = d.open;
   }, true);
-  const filterState = { search: '', provider: 'all', status: 'all', kinds: new Set(['chat']), capReq: {}, sort: 'name', limitType: 'all', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
+  const filterState = { search: '', provider: 'all', status: 'all', pools: new Set(), kinds: new Set(['chat']), capReq: {}, sort: 'name', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
   const FAMILY_HINTS = ['deepseek', 'gemini', 'gemma', 'glm', 'kimi', 'gpt-oss', 'qwen', 'minimax', 'nemotron', 'llama', 'mistral', 'grok', 'devstral', 'mimo'];
   const DIRECT_SUFFIX_RE = /-(nv|z|g|or|lr|mn|ds)$/;
 
@@ -1794,7 +1797,7 @@
       }
       if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
       if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
-      if (filterState.limitType !== 'all' && classifyHopClient(e).poolType !== filterState.limitType) return false;
+      if (filterState.pools.size > 0 && !filterState.pools.has(classifyHopClient(e).poolType)) return false;
       if (filterState.family !== 'all' && item.family !== filterState.family) return false;
       if (filterState.search && !item.search.includes(filterState.search)) return false;
       for (const tag of filterState.tags) if (!item.tagsSet.has(tag)) return false;
@@ -1808,7 +1811,6 @@
     const toggle = (sel, active) => { const el = $(sel); if (el) el.classList.toggle('is-filtered', !!active); };
     toggle('#filter-search', filterState.search);
     toggle('#filter-provider', filterState.provider !== 'all');
-    toggle('#filter-limit', filterState.limitType !== 'all');
     toggle('#filter-family', filterState.family !== 'all');
     toggle('#filter-sort', filterState.sort !== 'name');
     toggle('#filter-include', filterState.includeTokens.length);
@@ -1818,7 +1820,6 @@
     filterState.search = ($('#filter-search')?.value || '').trim().toLowerCase();
     filterState.provider = $('#filter-provider')?.value || 'all';
     filterState.sort = $('#filter-sort')?.value || 'name';
-    filterState.limitType = $('#filter-limit')?.value || 'all';
     filterState.family = $('#filter-family')?.value || 'all';
     filterState.includeTokens = parseTokens($('#filter-include')?.value || '');
     filterState.excludeTokens = parseTokens($('#filter-exclude')?.value || '');
@@ -2092,6 +2093,7 @@
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+  const POOL_ORDER = ['unlimited', 'renewable', 'accumulating', 'practically-paid', 'paid'];
   const POOL_LABELS = { unlimited: '∞ Unlimited', renewable: '↻ Renewable', accumulating: '🧺 Accumulating', 'practically-paid': '🪙 Practically paid', paid: '💵 Paid (real money)' };
   const STATUS_PILL_ORDER = ['active', 'experimental', 'deprecated', 'disabled'];
   const STATUS_LABELS = { active: 'Active', experimental: 'Experimental', deprecated: 'Deprecated', disabled: 'Disabled' };
@@ -2103,11 +2105,24 @@
     all.forEach(e => { const st = (e && e.status) || 'active'; counts[st] = (counts[st] || 0) + 1; });
     const present = STATUS_PILL_ORDER.filter(st => counts[st] > 0 || filterState.status === st);
     el.innerHTML = `<span class="cap-filter-lbl">Status</span>`
-      + `<button type="button" class="cap-chip ${filterState.status === 'all' ? 'on' : ''}" data-status-pill="all">All</button>`
-      + present.map(st => `<button type="button" class="cap-chip st-${st} ${filterState.status === st ? 'on' : ''}" data-status-pill="${st}"><span class="st-dot ${st}"></span>${escapeHtml(STATUS_LABELS[st] || st)}</button>`).join('');
+      + `<button type="button" class="cap-chip ${filterState.status === 'all' ? 'on' : ''}" data-status-pill="all">All<span class="chip-cnt">${all.length}</span></button>`
+      + present.map(st => `<button type="button" class="cap-chip st-${st} ${filterState.status === st ? 'on' : ''}" data-status-pill="${st}"><span class="st-dot ${st}"></span>${escapeHtml(STATUS_LABELS[st] || st)}<span class="chip-cnt">${counts[st] || 0}</span></button>`).join('');
+  }
+  function renderPoolFilterPills(models) {
+    const el = $('#filter-pools');
+    if (!el) return;
+    const all = models ? Object.values(models) : Object.values(currentModels || {});
+    const counts = {};
+    all.forEach(e => { if (!e) return; const pt = classifyHopClient(e).poolType; counts[pt] = (counts[pt] || 0) + 1; });
+    const present = POOL_ORDER.filter(pt => counts[pt] > 0 || filterState.pools.has(pt));
+    const allOn = filterState.pools.size === 0;
+    el.innerHTML = `<span class="cap-filter-lbl">Pool type</span>`
+      + `<button type="button" class="cap-chip ${allOn ? 'on' : ''}" data-pool-all="1" title="Show every pool type">All<span class="chip-cnt">${all.length}</span></button>`
+      + present.map(pt => `<button type="button" class="cap-chip pool-${pt} ${filterState.pools.has(pt) ? 'on' : ''}" data-pool-chip="${pt}">${escapeHtml(POOL_LABELS[pt] || pt)}<span class="chip-cnt">${counts[pt] || 0}</span></button>`).join('');
   }
   function renderCapFilterChips() {
     renderStatusFilterPills();
+    renderPoolFilterPills();
     const typeEl = $('#filter-types');
     const capEl = $('#filter-caps');
     if (typeEl) {
@@ -2144,19 +2159,22 @@
     const providersByCount = providers.slice().sort((a, b) => (providerCounts[b] || 0) - (providerCounts[a] || 0) || a.localeCompare(b));
     const familiesByCount = families.slice().sort((a, b) => (familyCounts[b] || 0) - (familyCounts[a] || 0) || a.localeCompare(b));
     const providerSelect = $('#filter-provider');
-    const limitSelect = $('#filter-limit');
     const familySelect = $('#filter-family');
     if (!providerSelect.dataset.ready) {
       providerSelect.innerHTML = `<option value="all">🌐 All providers (${items.length})</option>` + providersByCount.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(PROVIDER_LABELS[v] || v)} (${providerCounts[v] || 0})</option>`).join('');
-      limitSelect.innerHTML = '<option value="all">All pools</option>' + limits.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(POOL_LABELS[v] || v)}</option>`).join('');
       familySelect.innerHTML = `<option value="all">All families (${familiesByCount.length})</option>` + familiesByCount.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)} (${familyCounts[v] || 0})</option>`).join('');
-      providerSelect.dataset.ready = limitSelect.dataset.ready = familySelect.dataset.ready = '1';
+      providerSelect.dataset.ready = familySelect.dataset.ready = '1';
       {   // put the filters back the way they were last time (an option that no longer exists is simply ignored)
         const sf = savedPrefs.filters || {};
         const pick = (el, v) => { if (v && [...el.options].some(o => o.value === v)) el.value = v; };
-        pick(providerSelect, sf.provider); pick(limitSelect, sf.limitType); pick(familySelect, sf.family);
+        pick(providerSelect, sf.provider); pick(familySelect, sf.family);
         pick($('#filter-sort'), sf.sort || 'name');
         if (typeof sf.status === 'string' && (sf.status === 'all' || STATUS_PILL_ORDER.includes(sf.status))) filterState.status = sf.status;
+        if (Array.isArray(sf.pools)) {
+          filterState.pools = new Set(sf.pools.filter(p => POOL_ORDER.includes(p)));
+        } else if (typeof sf.limitType === 'string' && sf.limitType !== 'all' && POOL_ORDER.includes(sf.limitType)) {
+          filterState.pools = new Set([sf.limitType]);
+        }
         if (Array.isArray(sf.kinds)) {
           filterState.kinds = new Set(sf.kinds.filter(k => MODEL_KIND_LABELS[k]));
         } else if (typeof sf.kind === 'string') {
@@ -2175,12 +2193,25 @@
       }
       renderCapFilterChips();
       renderStatusFilterPills(models);
+      renderPoolFilterPills(models);
 
       $('#filter-statuses')?.addEventListener('click', e => {
         const btn = e.target.closest('[data-status-pill]');
         if (!btn) return;
         filterState.status = btn.getAttribute('data-status-pill') || 'all';
         renderStatusFilterPills();
+        renderProviders(currentModels, buildUsageIndex(lastUsageList));
+      });
+      $('#filter-pools')?.addEventListener('click', e => {
+        const allBtn = e.target.closest('[data-pool-all]');
+        const btn = e.target.closest('[data-pool-chip]');
+        if (allBtn) { filterState.pools.clear(); }
+        else if (btn) {
+          const p = btn.getAttribute('data-pool-chip');
+          if (filterState.pools.has(p)) filterState.pools.delete(p);
+          else filterState.pools.add(p);
+        } else return;
+        renderPoolFilterPills();
         renderProviders(currentModels, buildUsageIndex(lastUsageList));
       });
       $('#filter-types')?.addEventListener('click', e => {
@@ -2207,7 +2238,7 @@
         renderProviders(currentModels, buildUsageIndex(lastUsageList));
       });
 
-      ['#filter-search', '#filter-provider', '#filter-sort', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
+      ['#filter-search', '#filter-provider', '#filter-sort', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
         const el = $(sel);
         el.addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
         el.addEventListener('change', (e) => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); if (el.tagName === 'SELECT') el.blur(); });
@@ -2227,8 +2258,8 @@
         if (clearField === 'provider') { filterState.provider = 'all'; $('#filter-provider').value = 'all'; }
         if (clearField === 'status') { filterState.status = 'all'; renderStatusFilterPills(); }
         if (clearField === 'kinds') { filterState.kinds = new Set(['chat']); renderCapFilterChips(); }
+        if (clearField === 'pools') { filterState.pools.clear(); renderPoolFilterPills(); }
         if (clearField === 'sort') { filterState.sort = 'name'; $('#filter-sort').value = 'name'; }
-        if (clearField === 'limit') { filterState.limitType = 'all'; $('#filter-limit').value = 'all'; }
         if (clearField === 'family') { filterState.family = 'all'; $('#filter-family').value = 'all'; }
         if (clearField === 'include') { filterState.includeTokens = []; $('#filter-include').value = ''; }
         if (clearField === 'exclude') { filterState.excludeTokens = []; $('#filter-exclude').value = ''; }
@@ -2238,17 +2269,16 @@
           filterState.search = '';
           filterState.provider = 'all';
           filterState.status = 'all';
+          filterState.pools.clear();
           filterState.kinds = new Set(['chat']);
           filterState.capReq = {};
           filterState.sort = 'name';
-          filterState.limitType = 'all';
           filterState.family = 'all';
           filterState.includeTokens = [];
           filterState.excludeTokens = [];
           $('#filter-search').value = '';
           $('#filter-provider').value = 'all';
           $('#filter-sort').value = 'name';
-          $('#filter-limit').value = 'all';
           $('#filter-family').value = 'all';
           $('#filter-include').value = '';
           $('#filter-exclude').value = '';
@@ -2275,7 +2305,7 @@
       chips.push(`<span class="filter-chip">${escapeHtml(lbl)}<button data-clear-cap="${escapeHtml(k)}">✕</button></span>`);
     }
     if (filterState.sort !== 'name') chips.push(`<span class="filter-chip">sort:${escapeHtml(SORT_LABELS[filterState.sort] || filterState.sort)}<button data-clear-field="sort">✕</button></span>`);
-    if (filterState.limitType !== 'all') chips.push(`<span class="filter-chip">pool:${escapeHtml(filterState.limitType)}<button data-clear-field="limit">✕</button></span>`);
+    if (filterState.pools.size > 0) chips.push(`<span class="filter-chip">pool:${escapeHtml([...filterState.pools].join('+'))}<button data-clear-field="pools">✕</button></span>`);
     if (filterState.family !== 'all') chips.push(`<span class="filter-chip">family:${escapeHtml(filterState.family)}<button data-clear-field="family">✕</button></span>`);
     if (filterState.includeTokens.length) chips.push(`<span class="filter-chip">include:${escapeHtml(filterState.includeTokens.join(', '))}<button data-clear-field="include">✕</button></span>`);
     if (filterState.excludeTokens.length) chips.push(`<span class="filter-chip">exclude:${escapeHtml(filterState.excludeTokens.join(', '))}<button data-clear-field="exclude">✕</button></span>`);
@@ -5835,7 +5865,7 @@
       logs: { levels: [...logLevels], order: logOrder, group: logGroup, auto: $('#log-auto-refresh').checked, usersOff: [...logUsersOff] },
       uaFocus: [...uaFocus],
       tester: { provider: $('#tester-provider').value, max: $('#tester-max').value, prompt: $('#tester-prompt').value, models: $('#tester-models').value },
-      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: filterState.status, kinds: [...filterState.kinds], capReq: { ...filterState.capReq }, sort: filterState.sort, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
+      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: filterState.status, pools: [...filterState.pools], kinds: [...filterState.kinds], capReq: { ...filterState.capReq }, sort: filterState.sort, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
     };
   }
   let prefsTimer = null;

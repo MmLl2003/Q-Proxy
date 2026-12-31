@@ -394,6 +394,10 @@
   .badge.tier-protected { color: #F87171; background: rgba(248,113,113,.11); border-color: rgba(248,113,113,.35); }
   .badge.privacy-train { color: #FBBF24; background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.3); }
   .badge.health-chip { color: var(--text-dim); background: rgba(255,255,255,.04); border-color: var(--border); font-family: var(--font-mono); font-size: 10px; }
+  .cap-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .cap-pill { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); line-height: 1.35; }
+  .cap-pill.on { color: var(--free); border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.08); }
+  .cap-pill.off { color: var(--text-faint); opacity: .55; }
   /* Test / Edit / Remove stay together as one group on the right of the card's first row */
   .card-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .edit-btn, .del-btn { border-radius: 6px; padding: 3px 9px; font-size: 11.5px; }
@@ -994,6 +998,20 @@
           <select id="filter-status"><option value="all">All statuses</option></select>
         </div>
         <div class="toolbar-field">
+          <label for="filter-kind">Kind</label>
+          <select id="filter-kind">
+            <option value="chat" selected>Chat (default)</option>
+            <option value="all">All kinds</option>
+            <option value="stt">Speech-to-text (STT)</option>
+            <option value="tts">Text-to-speech (TTS)</option>
+            <option value="music">Music / Audio</option>
+            <option value="classifier">Classifier / Guard</option>
+            <option value="embedding">Embedding / Rerank</option>
+            <option value="image">Image</option>
+            <option value="video">Video</option>
+          </select>
+        </div>
+        <div class="toolbar-field">
           <label for="filter-limit">Pool type</label>
           <select id="filter-limit"><option value="all">All pools</option></select>
         </div>
@@ -1364,7 +1382,7 @@
     const d = e.target;
     if (d && d.matches && d.matches('details[data-sync-tier]')) syncTierOpen[d.getAttribute('data-sync-tier')] = d.open;
   }, true);
-  const filterState = { search: '', provider: 'all', status: 'all', limitType: 'all', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
+  const filterState = { search: '', provider: 'all', status: 'all', kind: 'chat', limitType: 'all', family: 'all', includeTokens: [], excludeTokens: [], tags: new Set() };
   const FAMILY_HINTS = ['deepseek', 'gemini', 'gemma', 'glm', 'kimi', 'gpt-oss', 'qwen', 'minimax', 'nemotron', 'llama', 'mistral', 'grok', 'devstral', 'mimo'];
   const DIRECT_SUFFIX_RE = /-(nv|z|g|or|lr|mn|ds)$/;
 
@@ -1525,9 +1543,63 @@
     if (u.lastOkAt && lat != null) return `<span class="badge health-chip" title="Median recent OK latency">ok ~${fmtMs(lat)}</span>`;
     return '';
   }
+  const MODEL_KIND_LABELS = { chat: 'Chat', stt: 'STT', tts: 'TTS', music: 'Music', classifier: 'Classifier', embedding: 'Embedding', image: 'Image', video: 'Video' };
+  let lastModelsDevMeta = {};
+  function lookupModelsDevClient(provider, model) {
+    if (!lastModelsDevMeta || !provider || !model) return null;
+    const clean = provider === 'google' ? String(model).replace(/^models\//i, '') : String(model);
+    return lastModelsDevMeta[`${provider}|${clean}`] || lastModelsDevMeta[`${provider}|${clean.toLowerCase()}`] || (provider === 'amd' ? lastModelsDevMeta[`${provider}|${clean.replace(/-\d{4}$/, '')}`] : null) || null;
+  }
+  function modelCapsClient(entry) {
+    const info = (entry && typeof entry.info === 'object' && entry.info) || {};
+    const md = lookupModelsDevClient(entry.provider, entry.model);
+    const orm = entry.provider === 'openrouter' ? (lastOpenRouterMeta && lastOpenRouterMeta[entry.model]) : null;
+    const context = Number(info.context) || Number(md?.context) || Number(orm?.contextLength) || 0;
+    const maxOutput = Number(info.maxOutput) || Number(md?.maxOutput) || Number(orm?.maxOut) || 0;
+    const input = Array.isArray(info.input) ? info.input : (Array.isArray(md?.input) ? md.input : (Array.isArray(orm?.input) ? orm.input : null));
+    const output = Array.isArray(info.output) ? info.output : (Array.isArray(md?.output) ? md.output : (Array.isArray(orm?.output) ? orm.output : null));
+    const tools = typeof info.tools === 'boolean' ? info.tools : (entry.tools === false ? false : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : null)));
+    const reasoning = typeof info.reasoning === 'boolean' ? info.reasoning : (entry.reasoningSchema ? true : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : null)));
+    return { context, maxOutput, input, output, tools, reasoning, type: md?.type || '', desc: md?.desc || '' };
+  }
+  function inferKindClient(entry) {
+    if (!entry) return 'chat';
+    if (entry.kind && MODEL_KIND_LABELS[entry.kind]) return entry.kind;
+    const caps = modelCapsClient(entry);
+    const slug = String(entry.model || '').toLowerCase();
+    const desc = String(caps.desc || '').toLowerCase();
+    const t = String(caps.type || '').toLowerCase();
+    const out = (caps.output || []).map(x => String(x).toLowerCase());
+    if (t === 'transcription' || /whisper/.test(slug)) return 'stt';
+    if (t === 'speech' || /orpheus|playai-tts|-tts\b/.test(slug)) return 'tts';
+    if (t === 'embedding' || /embed|nvclip|rerank/.test(slug)) return 'embedding';
+    if (/lyria/.test(slug)) return 'music';
+    if (t === 'image' || (out.length && out.every(x => x === 'image'))) return 'image';
+    if (t === 'video' || (out.length && out.every(x => x === 'video'))) return 'video';
+    if (/prompt-guard|safety-guard|nemoguard|synthetic-video-detector/.test(slug) || desc.startsWith('safety model for policy screening')) return 'classifier';
+    if (out.length && out.every(x => x === 'audio')) return 'tts';
+    return 'chat';
+  }
+  function renderCapsRow(entry) {
+    const c = modelCapsClient(entry);
+    if (!c.input && c.tools === null && c.reasoning === null) return '';
+    const ins = new Set((c.input || []).map(x => String(x).toLowerCase()));
+    const pill = (label, on) => `<span class="cap-pill ${on ? 'on' : 'off'}">${escapeHtml(label)} ${on ? '✓' : '—'}</span>`;
+    const items = [];
+    if (c.input) {
+      items.push(pill('Img', ins.has('image')));
+      items.push(pill('PDF', ins.has('pdf')));
+      items.push(pill('Audio', ins.has('audio')));
+      items.push(pill('Video', ins.has('video')));
+    }
+    if (c.reasoning !== null) items.push(pill('Reason', !!c.reasoning));
+    if (c.tools !== null) items.push(pill('Tools', !!c.tools));
+    return items.length ? `<div class="model-meta-row"><span class="model-meta-k">Capabilities</span><span class="model-meta-v cap-strip">${items.join('')}</span></div>` : '';
+  }
   function inferTags(id, entry) {
     const family = inferFamily(id, entry);
     const cls = classifyHopClient(entry);
+    const kind = inferKindClient(entry);
     const tags = [
       `provider:${entry.provider || 'unknown'}`,
       `family:${family}`,
@@ -1535,9 +1607,10 @@
       `pool:${cls.poolType}`,
       `scarcity:${cls.tier}`
     ];
+    if (kind !== 'chat') tags.push(`kind:${kind}`);
     if (cls.privacy === 'may-train') tags.push('privacy:may-train');
     if (entry.reasoningSchema) tags.push(`reasoning:${entry.reasoningSchema}`);
-    return { family, tags };
+    return { family, kind, tags };
   }
 
   function searchableText(id, entry, derived) {
@@ -1563,6 +1636,7 @@
         id,
         entry,
         family: derived.family,
+        kind: derived.kind,
         tags: derived.tags,
         tagsSet: new Set(derived.tags),
         search: searchableText(id, entry, derived)
@@ -1591,6 +1665,7 @@
       const e = item.entry;
       if (!canSee(e)) return false;
       if (!showVerifiedDep && (e.status || 'active') === 'deprecated' && e.deprecatedVerified === true) return false;
+      if (filterState.kind !== 'all' && item.kind !== filterState.kind) return false;
       if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
       if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
       if (filterState.limitType !== 'all' && classifyHopClient(e).poolType !== filterState.limitType) return false;
@@ -1607,6 +1682,7 @@
     filterState.search = ($('#filter-search')?.value || '').trim().toLowerCase();
     filterState.provider = $('#filter-provider')?.value || 'all';
     filterState.status = $('#filter-status')?.value || 'all';
+    filterState.kind = $('#filter-kind')?.value || 'chat';
     filterState.limitType = $('#filter-limit')?.value || 'all';
     filterState.family = $('#filter-family')?.value || 'all';
     filterState.includeTokens = parseTokens($('#filter-include')?.value || '');
@@ -1878,6 +1954,7 @@
         const sf = savedPrefs.filters || {};
         const pick = (el, v) => { if (v && [...el.options].some(o => o.value === v)) el.value = v; };
         pick(providerSelect, sf.provider); pick(statusSelect, sf.status); pick(limitSelect, sf.limitType); pick(familySelect, sf.family);
+        pick($('#filter-kind'), sf.kind || 'chat');
         if (typeof sf.search === 'string') $('#filter-search').value = sf.search;
         if (typeof sf.include === 'string') $('#filter-include').value = sf.include;
         if (typeof sf.exclude === 'string') $('#filter-exclude').value = sf.exclude;
@@ -1885,7 +1962,7 @@
         if (Array.isArray(sf.tags)) sf.tags.forEach(t => filterState.tags.add(String(t)));
       }
 
-      ['#filter-search', '#filter-provider', '#filter-status', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
+      ['#filter-search', '#filter-provider', '#filter-status', '#filter-kind', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
         $(sel).addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
         $(sel).addEventListener('change', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
       });
@@ -1897,6 +1974,7 @@
         if (clearField === 'search') { filterState.search = ''; $('#filter-search').value = ''; }
         if (clearField === 'provider') { filterState.provider = 'all'; $('#filter-provider').value = 'all'; }
         if (clearField === 'status') { filterState.status = 'all'; $('#filter-status').value = 'all'; }
+        if (clearField === 'kind') { filterState.kind = 'chat'; $('#filter-kind').value = 'chat'; }
         if (clearField === 'limit') { filterState.limitType = 'all'; $('#filter-limit').value = 'all'; }
         if (clearField === 'family') { filterState.family = 'all'; $('#filter-family').value = 'all'; }
         if (clearField === 'include') { filterState.includeTokens = []; $('#filter-include').value = ''; }
@@ -1907,6 +1985,7 @@
           filterState.search = '';
           filterState.provider = 'all';
           filterState.status = 'all';
+          filterState.kind = 'chat';
           filterState.limitType = 'all';
           filterState.family = 'all';
           filterState.includeTokens = [];
@@ -1914,6 +1993,7 @@
           $('#filter-search').value = '';
           $('#filter-provider').value = 'all';
           $('#filter-status').value = 'all';
+          $('#filter-kind').value = 'chat';
           $('#filter-limit').value = 'all';
           $('#filter-family').value = 'all';
           $('#filter-include').value = '';
@@ -1929,6 +2009,7 @@
     if (filterState.search) chips.push(`<span class="filter-chip">search:${escapeHtml(filterState.search)}<button data-clear-field="search">✕</button></span>`);
     if (filterState.provider !== 'all') chips.push(`<span class="filter-chip">provider:${escapeHtml(filterState.provider)}<button data-clear-field="provider">✕</button></span>`);
     if (filterState.status !== 'all') chips.push(`<span class="filter-chip">status:${escapeHtml(filterState.status)}<button data-clear-field="status">✕</button></span>`);
+    if (filterState.kind !== 'chat') chips.push(`<span class="filter-chip">kind:${escapeHtml(filterState.kind)}<button data-clear-field="kind">✕</button></span>`);
     if (filterState.limitType !== 'all') chips.push(`<span class="filter-chip">pool:${escapeHtml(filterState.limitType)}<button data-clear-field="limit">✕</button></span>`);
     if (filterState.family !== 'all') chips.push(`<span class="filter-chip">family:${escapeHtml(filterState.family)}<button data-clear-field="family">✕</button></span>`);
     if (filterState.includeTokens.length) chips.push(`<span class="filter-chip">include:${escapeHtml(filterState.includeTokens.join(', '))}<button data-clear-field="include">✕</button></span>`);
@@ -2221,10 +2302,18 @@
   function openrouterPriceLine(model) {
     const m = lastOpenRouterMeta && lastOpenRouterMeta[model];
     if (!m) return '';
-    const p = Number(m.prompt || 0), c = Number(m.completion || 0), ca = Number(m.cacheRead || 0);
-    if (p <= 0 && c <= 0 && ca <= 0) return ''; // hide $0 / $0 on free models
+    const p = Number(m.prompt || 0), c = Number(m.completion || 0), ca = Number(m.cacheRead || 0), rq = Number(m.request || 0);
+    if (p <= 0 && c <= 0 && ca <= 0 && rq <= 0) return ''; // hide $0 / $0 on truly free models
     const f = x => '$' + +(x * 1e6).toFixed(4);
-    return `${f(p)} in · ${f(c)} out${ca > 0 ? ` · ${f(ca)} cache` : ''} / 1M`;
+    const parts = [];
+    if (p > 0 || c > 0) parts.push(`${f(p)} in · ${f(c)} out${ca > 0 ? ` · ${f(ca)} cache` : ''} / 1M`);
+    if (rq > 0) parts.push(`$${+rq.toFixed(4)} / req`);
+    return parts.join(' · ');
+  }
+  function modelContextLine(entry) {
+    const c = modelCapsClient(entry);
+    if (!c.context) return '';
+    return Number(c.context).toLocaleString() + ' tokens' + (c.maxOutput ? ` (max out ${Number(c.maxOutput).toLocaleString()})` : '');
   }
   function amdPriceLine(model) {
     const p = lastAmdPricing && (lastAmdPricing[model] || lastAmdPricing[String(model || '').replace(/-\d{4}$/, '')]);
@@ -2256,6 +2345,7 @@
       <div class="model-card-top">
         <span class="model-id copyable" data-copy="${escapeHtml(id)}" title="Click to copy">${escapeHtml(id)}</span>
         <span class="badge ${entry.status || 'active'}"${entry.status === 'deprecated' && entry.deprecatedVerified ? ' title="Verified deprecated — hidden unless you explicitly search or filter for deprecated"' : ''}>${entry.status || 'active'}${entry.status === 'deprecated' && entry.deprecatedVerified ? ' ✓' : ''}</span>
+        ${item.kind && item.kind !== 'chat' ? `<span class="badge rate-limited" title="Model modality / task kind">${escapeHtml(MODEL_KIND_LABELS[item.kind] || item.kind)}</span>` : ''}
         <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>
         ${cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
         ${entry.limitsEstimated ? `<span class="badge privacy-train" title="Not listed in provider's rate-limit table — RPM/TPM/RPD are unverified (using safe conservative floor)">??? est. limits</span>` : ''}
@@ -2276,7 +2366,8 @@
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
         ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v"${entry.provider === 'openrouter' ? ' style="color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;"' : ''}>${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
         ${entry.provider === 'amd' && amdPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(amdPriceLine(entry.model))}</span></div>` : ''}
-        ${entry.provider === 'openrouter' && openrouterContextLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(openrouterContextLine(entry.model))}</span></div>` : ''}
+        ${modelContextLine(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(modelContextLine(entry))}</span></div>` : ''}
+        ${renderCapsRow(entry)}
         ${entry.provider === 'openrouter' && openrouterPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Price</span><span class="model-meta-v">${escapeHtml(openrouterPriceLine(entry.model))}</span></div>` : ''}
         <div class="model-meta-row"><span class="model-meta-k">Model group</span><span class="model-meta-v">${escapeHtml(item.family)}</span></div>
         ${fallbackCountRow}
@@ -2381,8 +2472,12 @@
     const allKnownProviders = Array.from(new Set([...Object.keys(PROVIDER_LABELS), ...Object.keys(groups)])).filter(k => k !== '__custom__');
     const order = allKnownProviders.sort((a, b) => (groups[b]?.length || 0) - (groups[a]?.length || 0) || a.localeCompare(b));
     const hiddenVerifiedDep = explicitlyWantsDeprecated() ? 0 : allItems.filter(item => canSee(item.entry) && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true).length;
+    const hiddenNonChat = filterState.kind === 'chat' ? allItems.filter(item => canSee(item.entry) && item.kind !== 'chat' && !(!explicitlyWantsDeprecated() && (item.entry.status || 'active') === 'deprecated' && item.entry.deprecatedVerified === true)).length : 0;
+    const hiddenBits = [];
+    if (hiddenVerifiedDep) hiddenBits.push(`${hiddenVerifiedDep} dep. hidden`);
+    if (hiddenNonChat) hiddenBits.push(`${hiddenNonChat} non-chat hidden`);
     $('#model-count').textContent = Object.keys(models).length + ' total';
-    $('#model-visible-count').textContent = filtered.length + ' shown' + (hiddenVerifiedDep ? ` · ${hiddenVerifiedDep} dep. hidden` : '');
+    $('#model-visible-count').textContent = filtered.length + ' shown' + (hiddenBits.length ? ' · ' + hiddenBits.join(' · ') : '');
 
     if (!filtered.length) {
       $('#provider-tabs').innerHTML = '';
@@ -2664,10 +2759,9 @@
         lastLiterouterPremiumPool = usageRes.literouterPremiumPool || [];
         lastGoogleUsage = usageRes.googleUsage || [];
         lastKeyPools = usageRes.keyPools || [];
-    lastAmdPricing = usageRes.amdModelPricing || {};
-    lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
         lastAmdPricing = usageRes.amdModelPricing || {};
-    lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
+        lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
+        lastModelsDevMeta = usageRes.modelsDevMeta || {};
         renderQuickUsage(currentModels, lastUsageList);
         renderUsage(usageRes);
       }
@@ -3698,7 +3792,7 @@
   let editingCustomFlag = false; // top-level "custom bundle" flag for the entry being edited
 
   function emptyHop() {
-    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', deprecatedVerified: false, retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
+    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', kind: '', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', deprecatedVerified: false, retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
   }
 
   function normalizeReasoningForSchema(h) {
@@ -4258,7 +4352,7 @@
         reasoningLocks: cur.reasoningLocks && typeof cur.reasoningLocks === 'object' ? JSON.parse(JSON.stringify(cur.reasoningLocks)) : {},
         reasoningOffValue: typeof cur.reasoningOffValue === 'string' ? cur.reasoningOffValue : '',
         reasoningThinkingOff: cur.reasoningThinkingOff === true,
-        status: cur.status || 'active', notes: cur.notes || '',
+        status: cur.status || 'active', kind: cur.kind || '', notes: cur.notes || '',
         poolType: cur.poolType || classifyHopClient(cur).poolType, privacy: cur.privacy || '',
         burnsOnFail: typeof cur.burnsOnFail === 'boolean' ? String(cur.burnsOnFail) : '',
         spendableOverride: cur.spendableOverride === true,
@@ -4280,6 +4374,7 @@
     for (let i = hops.length - 1; i >= 0; i--) {
       const h = hops[i];
       const entry = { model: h.model.trim(), provider: h.provider, status: h.status, poolType: h.poolType || ((h.provider === 'nvidia' || h.provider === 'zai') ? 'unlimited' : 'renewable') };
+      if (h.kind && MODEL_KIND_LABELS[h.kind]) entry.kind = h.kind;
       if (h.reasoningSchema) {
         entry.reasoningSchema = h.reasoningSchema;
         entry.reasoning = { ...(h.reasoning || {}) };
@@ -4687,6 +4782,7 @@
           ${h._testOpen ? renderTestArea(h, i) : `${renderReasoningNormal(h, i)}
           ${renderCfgTest(h, i)}`}
           <div class="field"><label>Status</label><select data-f="status" data-idx="${i}">${['active', 'experimental', 'deprecated', 'disabled'].map(st => `<option value="${st}" ${h.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
+          <div class="field"><label title="Non-chat models (STT/TTS/Music/Classifier/Embedding/Image/Video) are hidden from default Chat view and /v1/models unless requested.">Kind (opt.)</label><select data-f="kind" data-idx="${i}"><option value="" ${!h.kind ? 'selected' : ''}>Auto (${escapeHtml(MODEL_KIND_LABELS[inferKindClient(h)] || 'Chat')})</option>${Object.entries(MODEL_KIND_LABELS).map(([k, lbl]) => `<option value="${k}" ${h.kind === k ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
           <div class="field"><label title="Renewability / protection tier. Practically paid = non-renewable free permanent/welcome/referral credits (protected just like paid unless spendable override is checked).">Pool / renewability</label><select data-f="poolType" data-idx="${i}"><option value="unlimited" ${h.poolType === 'unlimited' ? 'selected' : ''}>Unlimited (∞)</option><option value="renewable" ${h.poolType === 'renewable' ? 'selected' : ''}>Renewable (use-or-lose reset)</option><option value="accumulating" ${h.poolType === 'accumulating' ? 'selected' : ''}>Accumulating (free rollover)</option><option value="practically-paid" ${h.poolType === 'practically-paid' ? 'selected' : ''}>Practically paid (finite rollover)</option><option value="paid" ${h.poolType === 'paid' ? 'selected' : ''}>Paid (REAL MONEY)</option></select></div>
           <div class="field"><label title="Whether free-tier prompts/replies may be logged or used for training.">Data privacy (opt.)</label><select data-f="privacy" data-idx="${i}"><option value="" ${h.privacy === '' ? 'selected' : ''}>Auto (${h.provider === 'google' ? 'may-train' : 'unknown'})</option><option value="no-train" ${h.privacy === 'no-train' ? 'selected' : ''}>No training</option><option value="may-train" ${h.privacy === 'may-train' ? 'selected' : ''}>May train / review</option></select></div>
           <div class="field"><label title="Does a failed/timed-out attempt still consume quota or credits? If Yes, silent hammering is disabled.">Failed try burns quota? (opt.)</label><select data-f="burnsOnFail" data-idx="${i}"><option value="" ${h.burnsOnFail === '' ? 'selected' : ''}>Auto</option><option value="false" ${h.burnsOnFail === 'false' ? 'selected' : ''}>No (safe to retry silently)</option><option value="true" ${h.burnsOnFail === 'true' ? 'selected' : ''}>Yes (careful — no hammering)</option></select></div>
@@ -4759,7 +4855,7 @@
           reasoningThinkingOff: src.reasoningThinkingOff === true,
           reasoningFieldEnabled: src.reasoningFieldEnabled ? JSON.parse(JSON.stringify(src.reasoningFieldEnabled)) : {},
           reasoningFieldTransport: src.reasoningFieldTransport ? JSON.parse(JSON.stringify(src.reasoningFieldTransport)) : {},
-          status: src.status || 'active', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
+          status: src.status || 'active', kind: src.kind || '', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
           burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
           tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
           freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true,
@@ -5376,6 +5472,7 @@
     lastKeyPools = usageRes.keyPools || [];
     lastAmdPricing = usageRes.amdModelPricing || {};
     lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
+    lastModelsDevMeta = usageRes.modelsDevMeta || {};
     renderFilterControls(modelsRes.models);
     const usageIndex = buildUsageIndex(usageRes.providerUsage);
     renderStats(modelsRes.models);
@@ -5466,7 +5563,7 @@
       logs: { levels: [...logLevels], order: logOrder, group: logGroup, auto: $('#log-auto-refresh').checked, usersOff: [...logUsersOff] },
       uaFocus: [...uaFocus],
       tester: { provider: $('#tester-provider').value, max: $('#tester-max').value, prompt: $('#tester-prompt').value, models: $('#tester-models').value },
-      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: $('#filter-status').value, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
+      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: $('#filter-status').value, kind: $('#filter-kind').value, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
     };
   }
   let prefsTimer = null;

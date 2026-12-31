@@ -352,7 +352,81 @@ function amdPointsSnapshot() {
 }
 // Live OpenRouter metadata (public /api/v1/models — no auth needed): context_length + pricing.
 // Free ($0/$0) models keep pricing hidden on cards; paid models show $/1M automatically.
-const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead } }
+const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead, request, input, output, tools, reasoning } }
+const modelsDevMeta = {}; // { "nvidia|z-ai/glm-5.3-flash": { context, maxOutput, input, output, tools, reasoning, type, desc } }
+const MODELS_DEV_PROVIDER_MAP = { nvidia: 'nvidia', groq: 'groq', google: 'google', openrouter: 'openrouter', amd: 'amd', zai: 'zai' };
+function lookupModelsDev(provider, model) {
+  const p = MODELS_DEV_PROVIDER_MAP[provider];
+  if (!p || !model) return null;
+  const raw = String(model).trim();
+  const clean = provider === 'google' ? raw.replace(/^models\//i, '') : raw;
+  return modelsDevMeta[`${p}|${clean}`]
+    || modelsDevMeta[`${p}|${clean.toLowerCase()}`]
+    || (provider === 'amd' ? modelsDevMeta[`${p}|${clean.replace(/-\d{4}$/, '')}`] : null)
+    || null;
+}
+function filteredModelsDevMeta() {
+  const out = {};
+  for (const entry of Object.values(MODEL_MAPPING || {})) {
+    let cur = entry;
+    while (cur) {
+      const m = lookupModelsDev(cur.provider, cur.model);
+      if (m) out[`${cur.provider}|${cur.provider === 'google' ? String(cur.model || '').replace(/^models\//i, '') : cur.model}`] = m;
+      cur = cur.fallback || null;
+    }
+  }
+  return out;
+}
+const MODEL_KIND_VALUES = new Set(['chat', 'stt', 'tts', 'music', 'classifier', 'embedding', 'image', 'video']);
+function inferModelKind(entry) {
+  if (!entry) return 'chat';
+  if (typeof entry.kind === 'string' && MODEL_KIND_VALUES.has(entry.kind)) return entry.kind;
+  const md = lookupModelsDev(entry.provider, entry.model);
+  const slug = String(entry.model || '').toLowerCase();
+  const desc = String((md && md.desc) || '').toLowerCase();
+  const t = String((md && md.type) || '').toLowerCase();
+  const out = (entry.info && Array.isArray(entry.info.output) ? entry.info.output : (md && md.output) || (entry.provider === 'openrouter' && openrouterModelMeta[entry.model]?.output) || []).map(x => String(x).toLowerCase());
+  if (t === 'transcription' || /whisper/.test(slug)) return 'stt';
+  if (t === 'speech' || /orpheus|playai-tts|-tts\b/.test(slug)) return 'tts';
+  if (t === 'embedding' || /embed|nvclip|rerank/.test(slug)) return 'embedding';
+  if (/lyria/.test(slug)) return 'music';
+  if (t === 'image' || (out.length && out.every(x => x === 'image'))) return 'image';
+  if (t === 'video' || (out.length && out.every(x => x === 'video'))) return 'video';
+  if (/prompt-guard|safety-guard|nemoguard|synthetic-video-detector/.test(slug) || desc.startsWith('safety model for policy screening')) return 'classifier';
+  if (out.length && out.every(x => x === 'audio')) return 'tts';
+  return 'chat';
+}
+async function refreshModelsDevMeta() {
+  try {
+    const r = await axios.get('https://models.dev/api.json', { timeout: 25000 });
+    const data = r.data && typeof r.data === 'object' ? r.data : {};
+    let loaded = 0;
+    for (const [p] of Object.entries(MODELS_DEV_PROVIDER_MAP)) {
+      const models = (data[p] && data[p].models) || {};
+      for (const [id, row] of Object.entries(models)) {
+        if (!row || !id) continue;
+        const mod = row.modalities || {};
+        const lim = row.limit || {};
+        const rec = {
+          context: Number(lim.context) || 0,
+          maxOutput: Number(lim.output) || 0,
+          input: Array.isArray(mod.input) ? mod.input.map(String) : null,
+          output: Array.isArray(mod.output) ? mod.output.map(String) : null,
+          tools: typeof row.tool_call === 'boolean' ? row.tool_call : null,
+          reasoning: typeof row.reasoning === 'boolean' ? row.reasoning : null,
+          type: row.type ? String(row.type) : '',
+          desc: row.description ? String(row.description).slice(0, 140) : '',
+        };
+        modelsDevMeta[`${p}|${id}`] = rec;
+        if (id.toLowerCase() !== id) modelsDevMeta[`${p}|${id.toLowerCase()}`] = rec;
+        loaded++;
+      }
+    }
+    if (loaded) log('INFO', `[models.dev] loaded capability metadata for ${loaded} model(s)`);
+  } catch (e) {
+    log('WARN', `[models.dev] could not refresh metadata: ${e.message}`);
+  }
+}
 // Live OpenRouter per-key free quota sync (GET /api/v1/auth/key -> free_model_daily_requests).
 // Gently polled at most once every 5 minutes (staggered), keeping local openrouterKeyState as fallback.
 const openrouterKeyLive = []; // index-aligned: { used, limit, remaining, freeTrainingDisabled, checkedAt }
@@ -398,12 +472,19 @@ async function refreshOpenRouterMeta() {
     for (const row of rows) {
       if (!row?.id) continue;
       const p = row.pricing || {};
+      const arch = row.architecture || {};
+      const params = Array.isArray(row.supported_parameters) ? row.supported_parameters : null;
       openrouterModelMeta[row.id] = {
         contextLength: Number(row.context_length) || 0,
         maxOut: Number(row.top_provider?.max_completion_tokens) || 0,
         prompt: Number(p.prompt) || 0,
         completion: Number(p.completion) || 0,
         cacheRead: Number(p.input_cache_read) || 0,
+        request: Number(p.request) || 0,
+        input: Array.isArray(arch.input_modalities) ? arch.input_modalities.map(String) : null,
+        output: Array.isArray(arch.output_modalities) ? arch.output_modalities.map(String) : null,
+        tools: params ? params.includes('tools') : null,
+        reasoning: params ? params.includes('reasoning') : null,
       };
       loaded++;
     }
@@ -3442,19 +3523,22 @@ function modelInfoFor(entry) {
   })();
   const num = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : null);
   const list = (v) => (Array.isArray(v) && v.length ? v.map(String) : null);
+  const md = lookupModelsDev(first.provider, first.model);
+  const orm = first.provider === 'openrouter' ? (openrouterModelMeta[first.model] || null) : null;
   return {
-    context: num(info.context) || derivedCtx,
-    maxOutput: num(info.maxOutput),
-    input: list(info.input),
-    output: list(info.output),
-    tools: typeof info.tools === 'boolean' ? info.tools : first.tools !== false,
-    reasoning: typeof info.reasoning === 'boolean' ? info.reasoning : !!(first.reasoningSchema),
+    context: num(info.context) || derivedCtx || num(md?.context) || num(orm?.contextLength),
+    maxOutput: num(info.maxOutput) || num(md?.maxOutput) || num(orm?.maxOut),
+    input: list(info.input) || list(md?.input) || list(orm?.input),
+    output: list(info.output) || list(md?.output) || list(orm?.output),
+    tools: typeof info.tools === 'boolean' ? info.tools : (first.tools === false ? false : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : true))),
+    reasoning: typeof info.reasoning === 'boolean' ? info.reasoning : (first.reasoningSchema ? true : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : false))),
   };
 }
 
 app.get('/v1/models', (req, res) => {
   const who = userNameFromReq(req);
-  const ids = Object.keys(MODEL_MAPPING).filter(m => canUseModel(MODEL_MAPPING[m], who));
+  const includeAll = String(req.query.all || '') === '1';
+  const ids = Object.keys(MODEL_MAPPING).filter(m => canUseModel(MODEL_MAPPING[m], who) && (includeAll || inferModelKind(MODEL_MAPPING[m]) === 'chat'));
   if (who) for (const b of Object.keys((USER_BUNDLES.bundles[who]) || {})) if (!ids.includes(b) && materializeBundle(who, b)) ids.push(b);
   const models = ids.map(m => {
     const e = MODEL_MAPPING[m] || materializeBundle(who, m);
@@ -3474,7 +3558,8 @@ app.get('/v1/models', (req, res) => {
 // from the env var named in options.apiKey. Models with no known context are listed without a limit (OpenCode then shows none).
 app.get('/opencode.json', (req, res) => {
   const who = userNameFromReq(req);
-  const ids = Object.keys(MODEL_MAPPING).filter(m => canUseModel(MODEL_MAPPING[m], who));
+  const includeAll = String(req.query.all || '') === '1';
+  const ids = Object.keys(MODEL_MAPPING).filter(m => canUseModel(MODEL_MAPPING[m], who) && (includeAll || inferModelKind(MODEL_MAPPING[m]) === 'chat'));
   if (who) for (const b of Object.keys((USER_BUNDLES.bundles[who]) || {})) if (!ids.includes(b) && materializeBundle(who, b)) ids.push(b);
   const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
   const base = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}/v1`;
@@ -4587,6 +4672,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     amdPointsPool: amdPointsSnapshot(),
     amdModelPricing,
     openrouterModelMeta,
+    modelsDevMeta: filteredModelsDevMeta(),
     providerResets: providerResetInfo()
   });
 });
@@ -6576,6 +6662,8 @@ async function bootstrapConfigAndStart() {
     log('INFO', `OpenRouter keys loaded: ${OPENROUTER_KEYS.length}`);
     refreshAmdPricing().catch(() => {});
     refreshOpenRouterMeta().catch(() => {});
+    refreshModelsDevMeta().catch(() => {});
+    setInterval(() => { refreshModelsDevMeta().catch(() => {}); refreshOpenRouterMeta().catch(() => {}); }, 6 * 3600 * 1000).unref();
     refreshOpenRouterKeyQuotas(true).catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);

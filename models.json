@@ -692,8 +692,8 @@
     "provider": "openrouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: music-generation model, HTTP 400 on chat completions.",
+    "status": "active",
+    "notes": "Music/audio model — PAID ($0.04/request on OpenRouter; NOT free).",
     "info": {
       "input": [
         "text"
@@ -704,16 +704,18 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "paid",
+    "kind": "music"
   },
   "google-lyria-3-pro-preview-or": {
     "model": "google/lyria-3-pro-preview",
     "provider": "openrouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: music generation model, not a chat completions model.",
-    "poolType": "renewable"
+    "status": "active",
+    "notes": "Music/audio model — PAID ($0.08/request on OpenRouter; NOT free).",
+    "poolType": "paid",
+    "kind": "music"
   },
   "liquid-lfm-3-1.7b-free-or": {
     "model": "liquid/lfm-3-1.7b:free",
@@ -784,8 +786,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: text-to-speech model, not a chat model; groq answers HTTP 400 (terms must be accepted).",
+    "status": "active",
+    "notes": "Text-to-speech model; Groq requires org-admin terms acceptance in playground.",
     "info": {
       "input": [
         "text"
@@ -796,7 +798,8 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "tts"
   },
   "allam-2-7b-gq": {
     "model": "allam-2-7b",
@@ -827,8 +830,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: text-to-speech model, not a chat model; groq answers HTTP 400 (terms must be accepted).",
+    "status": "active",
+    "notes": "Text-to-speech model; Groq requires org-admin terms acceptance in playground.",
     "info": {
       "input": [
         "text"
@@ -839,15 +842,16 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "tts"
   },
   "whisper-large-v3-gq": {
     "model": "whisper-large-v3",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: speech-to-text model, groq answers HTTP 400 \"does not support chat completions\".",
+    "status": "active",
+    "notes": "Speech-to-text model (not chat completions; listed live in Groq /models).",
     "info": {
       "input": [
         "audio"
@@ -858,7 +862,8 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "stt"
   },
   "openai-gpt-oss-safeguard-20b-gq": {
     "model": "openai/gpt-oss-safeguard-20b",
@@ -873,8 +878,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: speech-to-text model, groq answers HTTP 400 \"does not support chat completions\".",
+    "status": "active",
+    "notes": "Speech-to-text model (not chat completions; listed live in Groq /models).",
     "info": {
       "input": [
         "audio"
@@ -885,25 +890,28 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "stt"
   },
   "meta-llama-llama-prompt-guard-2-86m-gq": {
     "model": "meta-llama/llama-prompt-guard-2-86m",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model.",
-    "poolType": "renewable"
+    "status": "active",
+    "notes": "Safety classifier (returns 0..1 score via /chat/completions; verified HTTP 200 2026-12-31).",
+    "poolType": "renewable",
+    "kind": "classifier"
   },
   "meta-llama-llama-prompt-guard-2-22m-gq": {
     "model": "meta-llama/llama-prompt-guard-2-22m",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model.",
-    "poolType": "renewable"
+    "status": "active",
+    "notes": "Safety classifier (returns 0..1 score via /chat/completions; verified HTTP 200 2026-12-31).",
+    "poolType": "renewable",
+    "kind": "classifier"
   },
   "openai-gpt-oss-20b-gq": {
     "model": "openai/gpt-oss-20b",

@@ -517,6 +517,10 @@
   .log-jump button#log-jump-end { transition: opacity .18s ease, transform .18s ease, margin-top .18s ease, height .18s ease, border-width .18s ease, border-color .15s ease, background .15s ease; overflow: hidden; }
   .log-jump button.at-end { opacity: 0; height: 0; margin-top: -5px; border-width: 0; transform: translateY(6px) scale(.85); pointer-events: none; }
   .log-line.peek .msg { max-height: 4.4em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); cursor: pointer; }
+  .log-line.clamped .msg { max-height: var(--clamp-h, 240px); overflow: hidden; -webkit-mask-image: linear-gradient(#000 68%, transparent); mask-image: linear-gradient(#000 68%, transparent); cursor: pointer; }
+  .log-line.clamp-open .msg { cursor: pointer; }
+  .log-line.clamped::after { content: '⋯ click text to show full'; display: block; width: 100%; font-size: 10.5px; color: var(--text-faint); text-align: center; padding-top: 2px; cursor: pointer; opacity: .82; }
+  .log-line.clamped:hover::after { color: var(--accent); opacity: 1; }
   .log-peek { max-height: 7em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); cursor: pointer; }
   .logs-view {
     background: #0B0F17; border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
@@ -2750,7 +2754,9 @@
   const LOG_FOLDABLE = new Set(['THINK', 'REPLY', 'PROMPT']);   // sections: open / preview / folded, and the jump arrows
   const LOG_FOLD_SIMPLE = new Set(['INFO']);                     // fold / unfold only (always open until you fold that one line)
   const LOG_MD = new Set(['THINK', 'REPLY', 'PROMPT']);          // blocks that get the per-block MD button
+  const LOG_CLAMP_PX = { PROMPT: 220, THINK: 240, REPLY: 520 };  // semi-long preview caps (independent from full fold arrow)
   const logMd = new Set();                                       // 'e:<key>' of the blocks currently shown as markdown
+  const logFullBody = new Set();                                 // 'e:<key>' of long blocks expanded past their preview cap
   const logMsgByKey = new Map();                                 // raw msg per rendered block key (for hover Copy button)
   const logWaitOpen = new Set();                                 // expanded WAIT bundle keys (collapsed by default)
   let lastWaitBundleKeys = [];                                   // tracked for Expand all
@@ -3147,6 +3153,24 @@
       const multiLine = msg.textContent.includes('\n') || msg.getBoundingClientRect().height > lh * 1.45;
       row.classList.toggle('no-fold', !multiLine);
     });
+    view.querySelectorAll('.log-line.lvl-PROMPT, .log-line.lvl-THINK, .log-line.lvl-REPLY').forEach(row => {
+      if (row.classList.contains('collapsed') || row.classList.contains('peek')) {
+        row.classList.remove('clamped', 'clamp-open');
+        return;
+      }
+      const msg = row.querySelector('.msg'), foldEl = row.querySelector('.fold');
+      if (!msg || !foldEl) return;
+      const lvl = row.classList.contains('lvl-REPLY') ? 'REPLY' : (row.classList.contains('lvl-THINK') ? 'THINK' : 'PROMPT');
+      const cap = LOG_CLAMP_PX[lvl], ek = 'e:' + foldEl.dataset.fold;
+      row.classList.remove('clamped', 'clamp-open');
+      if (msg.scrollHeight > cap + 12) {
+        row.style.setProperty('--clamp-h', cap + 'px');
+        if (logFullBody.has(ek)) row.classList.add('clamp-open');
+        else row.classList.add('clamped');
+      } else {
+        row.style.removeProperty('--clamp-h');
+      }
+    });
   }
   let foldResizeRaf = 0;
   window.addEventListener('resize', () => {
@@ -3342,6 +3366,19 @@
     if (head) { logSecToggle('g:' + head.dataset.gid); rerenderLogs(); return; }
     const peekBox = e.target.closest && e.target.closest('.log-peek');
     if (peekBox && !e.target.closest('.rid')) { logSecToggle('g:' + peekBox.parentElement.querySelector('.log-group-head').dataset.gid); rerenderLogs(); return; }
+    const clampRow = e.target.closest && e.target.closest('.log-line.clamped, .log-line.clamp-open');
+    if (clampRow && !e.target.closest('.rid, .mdbtn, .cpbtn, .fold, .foldlbl')) {
+      const sel = window.getSelection && String(window.getSelection()).trim();
+      if (!sel) {
+        const foldEl = clampRow.querySelector('.fold');
+        if (foldEl) {
+          const ek = 'e:' + foldEl.dataset.fold;
+          if (logFullBody.has(ek)) logFullBody.delete(ek); else logFullBody.add(ek);
+          syncSimpleFoldArrows($('#logs-view'));
+          return;
+        }
+      }
+    }
     const chip = e.target.closest && e.target.closest('.rid');
     if (!chip) return;
     const input = $('#log-rid-filter');

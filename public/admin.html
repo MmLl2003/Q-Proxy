@@ -403,11 +403,22 @@
   .cap-filter-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .cap-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
   .cap-filter-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); min-width: 72px; }
-  .cap-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); cursor: pointer; user-select: none; }
+  .cap-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); cursor: pointer; user-select: none; transition: border-color .14s, background .14s, color .14s, transform .08s; }
   .cap-chip:hover { border-color: var(--border-strong); color: var(--text); }
+  .cap-chip:active { transform: scale(.96); }
   .cap-chip.on { color: var(--text); border-color: var(--accent); background: rgba(96,165,250,.14); }
   .cap-chip.yes { color: var(--free); border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.13); }
   .cap-chip.no { color: var(--broken); border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.13); text-decoration: line-through; }
+  .cap-chip.st-active.on { color: var(--free); border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.12); }
+  .cap-chip.st-experimental.on { color: var(--experimental); border-color: rgba(167,139,250,.45); background: rgba(167,139,250,.12); }
+  .cap-chip.st-deprecated.on { color: var(--broken); border-color: rgba(248,113,113,.45); background: rgba(248,113,113,.12); }
+  .cap-chip.st-disabled.on { color: var(--text); border-color: rgba(148,163,184,.45); background: rgba(148,163,184,.12); }
+  .st-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .st-dot.active { background: var(--free); }
+  .st-dot.experimental { background: var(--experimental); }
+  .st-dot.deprecated { background: var(--broken); }
+  .st-dot.disabled { background: #64748b; }
+  .toolbar-field input.is-filtered, .toolbar-field select.is-filtered { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(96,165,250,.14); }
   /* Test / Edit / Remove stay together as one group on the right of the card's first row */
   .card-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .edit-btn, .del-btn { border-radius: 6px; padding: 3px 9px; font-size: 11.5px; }
@@ -996,45 +1007,42 @@
     <div class="models-toolbar">
       <div class="toolbar-grid">
         <div class="toolbar-field" style="grid-column: span 2;">
-          <label for="filter-search">Search</label>
+          <label for="filter-search">🔍 Search</label>
           <input type="text" id="filter-search" placeholder="Search id, model slug, provider, notes, status, tags…">
         </div>
         <div class="toolbar-field">
-          <label for="filter-provider">Provider</label>
-          <select id="filter-provider"><option value="all">All providers</option></select>
+          <label for="filter-provider">🏢 Provider</label>
+          <select id="filter-provider"><option value="all">🌐 All providers</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-status">Status</label>
-          <select id="filter-status"><option value="all">All statuses</option></select>
-        </div>
-        <div class="toolbar-field">
-          <label for="filter-sort">Sort by</label>
-          <select id="filter-sort">
-            <option value="name" selected>Name (A–Z)</option>
-            <option value="caps-desc">Most capable first</option>
-            <option value="caps-asc">Least capable first</option>
-            <option value="ctx-desc">Largest context first</option>
-            <option value="out-desc">Largest max output</option>
-          </select>
-        </div>
-        <div class="toolbar-field">
-          <label for="filter-limit">Pool type</label>
+          <label for="filter-limit">💧 Pool type</label>
           <select id="filter-limit"><option value="all">All pools</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-family">Model family</label>
+          <label for="filter-family">🧬 Model family</label>
           <select id="filter-family"><option value="all">All families</option></select>
         </div>
         <div class="toolbar-field">
-          <label for="filter-include">Include tokens</label>
+          <label for="filter-sort">↕️ Sort by</label>
+          <select id="filter-sort">
+            <option value="name" selected>🔤 Name (A–Z)</option>
+            <option value="caps-desc">✨ Most capable first</option>
+            <option value="caps-asc">🪶 Least capable first</option>
+            <option value="ctx-desc">📐 Largest context first</option>
+            <option value="out-desc">📤 Largest max output</option>
+          </select>
+        </div>
+        <div class="toolbar-field">
+          <label for="filter-include">➕ Include tokens</label>
           <input type="text" id="filter-include" placeholder="e.g. deepseek provider:nvidia">
         </div>
         <div class="toolbar-field">
-          <label for="filter-exclude">Exclude tokens</label>
+          <label for="filter-exclude">➖ Exclude tokens</label>
           <input type="text" id="filter-exclude" placeholder="e.g. experimental credits">
         </div>
       </div>
       <div class="cap-filter-rows">
+        <div class="cap-filter-row" id="filter-statuses" role="group" aria-label="Model status"></div>
         <div class="cap-filter-row" id="filter-types" role="group" aria-label="Model types"></div>
         <div class="cap-filter-row" id="filter-caps" role="group" aria-label="Capabilities filter"></div>
       </div>
@@ -1782,15 +1790,25 @@
     });
   }
 
+  function syncToolbarHighlight() {
+    const toggle = (sel, active) => { const el = $(sel); if (el) el.classList.toggle('is-filtered', !!active); };
+    toggle('#filter-search', filterState.search);
+    toggle('#filter-provider', filterState.provider !== 'all');
+    toggle('#filter-limit', filterState.limitType !== 'all');
+    toggle('#filter-family', filterState.family !== 'all');
+    toggle('#filter-sort', filterState.sort !== 'name');
+    toggle('#filter-include', filterState.includeTokens.length);
+    toggle('#filter-exclude', filterState.excludeTokens.length);
+  }
   function refreshFilterState() {
     filterState.search = ($('#filter-search')?.value || '').trim().toLowerCase();
     filterState.provider = $('#filter-provider')?.value || 'all';
-    filterState.status = $('#filter-status')?.value || 'all';
     filterState.sort = $('#filter-sort')?.value || 'name';
     filterState.limitType = $('#filter-limit')?.value || 'all';
     filterState.family = $('#filter-family')?.value || 'all';
     filterState.includeTokens = parseTokens($('#filter-include')?.value || '');
     filterState.excludeTokens = parseTokens($('#filter-exclude')?.value || '');
+    syncToolbarHighlight();
   }
 
   // ---------- rendering ----------
@@ -2038,7 +2056,22 @@
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+  const POOL_LABELS = { unlimited: '∞ Unlimited', renewable: '↻ Renewable', accumulating: '🧺 Accumulating', 'practically-paid': '🪙 Practically paid', paid: '💵 Paid (real money)' };
+  const STATUS_PILL_ORDER = ['active', 'experimental', 'deprecated', 'disabled'];
+  const STATUS_LABELS = { active: 'Active', experimental: 'Experimental', deprecated: 'Deprecated', disabled: 'Disabled' };
+  function renderStatusFilterPills(models) {
+    const el = $('#filter-statuses');
+    if (!el) return;
+    const all = models ? Object.values(models) : Object.values(currentModels || {});
+    const counts = {};
+    all.forEach(e => { const st = (e && e.status) || 'active'; counts[st] = (counts[st] || 0) + 1; });
+    const present = STATUS_PILL_ORDER.filter(st => counts[st] > 0 || filterState.status === st);
+    el.innerHTML = `<span class="cap-filter-lbl">Status</span>`
+      + `<button type="button" class="cap-chip ${filterState.status === 'all' ? 'on' : ''}" data-status-pill="all">All</button>`
+      + present.map(st => `<button type="button" class="cap-chip st-${st} ${filterState.status === st ? 'on' : ''}" data-status-pill="${st}"><span class="st-dot ${st}"></span>${escapeHtml(STATUS_LABELS[st] || st)}</button>`).join('');
+  }
   function renderCapFilterChips() {
+    renderStatusFilterPills();
     const typeEl = $('#filter-types');
     const capEl = $('#filter-caps');
     if (typeEl) {
@@ -2067,21 +2100,25 @@
     const limits = Array.from(new Set(items.map(i => classifyHopClient(i.entry).poolType))).sort();
     const families = Array.from(new Set(items.map(i => i.family))).sort();
 
+    const providerCounts = {}, familyCounts = {};
+    items.forEach(i => {
+      providerCounts[i.entry.provider] = (providerCounts[i.entry.provider] || 0) + 1;
+      familyCounts[i.family] = (familyCounts[i.family] || 0) + 1;
+    });
     const providerSelect = $('#filter-provider');
-    const statusSelect = $('#filter-status');
     const limitSelect = $('#filter-limit');
     const familySelect = $('#filter-family');
     if (!providerSelect.dataset.ready) {
-      providerSelect.innerHTML = '<option value="all">All providers</option>' + providers.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(PROVIDER_LABELS[v] || v)}</option>`).join('');
-      statusSelect.innerHTML = '<option value="all">All statuses</option>' + statuses.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      limitSelect.innerHTML = '<option value="all">All limits</option>' + limits.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      familySelect.innerHTML = '<option value="all">All families</option>' + families.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      providerSelect.dataset.ready = statusSelect.dataset.ready = limitSelect.dataset.ready = familySelect.dataset.ready = '1';
+      providerSelect.innerHTML = `<option value="all">🌐 All providers (${items.length})</option>` + providers.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(PROVIDER_LABELS[v] || v)} (${providerCounts[v] || 0})</option>`).join('');
+      limitSelect.innerHTML = '<option value="all">All pools</option>' + limits.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(POOL_LABELS[v] || v)}</option>`).join('');
+      familySelect.innerHTML = '<option value="all">All families</option>' + families.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)} (${familyCounts[v] || 0})</option>`).join('');
+      providerSelect.dataset.ready = limitSelect.dataset.ready = familySelect.dataset.ready = '1';
       {   // put the filters back the way they were last time (an option that no longer exists is simply ignored)
         const sf = savedPrefs.filters || {};
         const pick = (el, v) => { if (v && [...el.options].some(o => o.value === v)) el.value = v; };
-        pick(providerSelect, sf.provider); pick(statusSelect, sf.status); pick(limitSelect, sf.limitType); pick(familySelect, sf.family);
+        pick(providerSelect, sf.provider); pick(limitSelect, sf.limitType); pick(familySelect, sf.family);
         pick($('#filter-sort'), sf.sort || 'name');
+        if (typeof sf.status === 'string' && (sf.status === 'all' || STATUS_PILL_ORDER.includes(sf.status))) filterState.status = sf.status;
         if (Array.isArray(sf.kinds)) {
           filterState.kinds = new Set(sf.kinds.filter(k => MODEL_KIND_LABELS[k]));
         } else if (typeof sf.kind === 'string') {
@@ -2099,7 +2136,15 @@
         if (Array.isArray(sf.tags)) sf.tags.forEach(t => filterState.tags.add(String(t)));
       }
       renderCapFilterChips();
+      renderStatusFilterPills(models);
 
+      $('#filter-statuses')?.addEventListener('click', e => {
+        const btn = e.target.closest('[data-status-pill]');
+        if (!btn) return;
+        filterState.status = btn.getAttribute('data-status-pill') || 'all';
+        renderStatusFilterPills();
+        renderProviders(currentModels, buildUsageIndex(lastUsageList));
+      });
       $('#filter-types')?.addEventListener('click', e => {
         const allBtn = e.target.closest('[data-type-all]');
         const btn = e.target.closest('[data-type-chip]');
@@ -2124,7 +2169,7 @@
         renderProviders(currentModels, buildUsageIndex(lastUsageList));
       });
 
-      ['#filter-search', '#filter-provider', '#filter-status', '#filter-sort', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
+      ['#filter-search', '#filter-provider', '#filter-sort', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
         $(sel).addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
         $(sel).addEventListener('change', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
       });
@@ -2137,7 +2182,7 @@
         const clearField = e.target.getAttribute('data-clear-field');
         if (clearField === 'search') { filterState.search = ''; $('#filter-search').value = ''; }
         if (clearField === 'provider') { filterState.provider = 'all'; $('#filter-provider').value = 'all'; }
-        if (clearField === 'status') { filterState.status = 'all'; $('#filter-status').value = 'all'; }
+        if (clearField === 'status') { filterState.status = 'all'; renderStatusFilterPills(); }
         if (clearField === 'kinds') { filterState.kinds = new Set(['chat']); renderCapFilterChips(); }
         if (clearField === 'sort') { filterState.sort = 'name'; $('#filter-sort').value = 'name'; }
         if (clearField === 'limit') { filterState.limitType = 'all'; $('#filter-limit').value = 'all'; }
@@ -2159,7 +2204,6 @@
           filterState.excludeTokens = [];
           $('#filter-search').value = '';
           $('#filter-provider').value = 'all';
-          $('#filter-status').value = 'all';
           $('#filter-sort').value = 'name';
           $('#filter-limit').value = 'all';
           $('#filter-family').value = 'all';
@@ -2167,6 +2211,7 @@
           $('#filter-exclude').value = '';
           renderCapFilterChips();
         }
+        syncToolbarHighlight();
         renderProviders(currentModels, buildUsageIndex(lastUsageList));
       });
     }
@@ -5744,7 +5789,7 @@
       logs: { levels: [...logLevels], order: logOrder, group: logGroup, auto: $('#log-auto-refresh').checked, usersOff: [...logUsersOff] },
       uaFocus: [...uaFocus],
       tester: { provider: $('#tester-provider').value, max: $('#tester-max').value, prompt: $('#tester-prompt').value, models: $('#tester-models').value },
-      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: $('#filter-status').value, kinds: [...filterState.kinds], capReq: { ...filterState.capReq }, sort: filterState.sort, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
+      filters: { search: $('#filter-search').value, provider: $('#filter-provider').value, status: filterState.status, kinds: [...filterState.kinds], capReq: { ...filterState.capReq }, sort: filterState.sort, limitType: $('#filter-limit').value, family: $('#filter-family').value, include: $('#filter-include').value, exclude: $('#filter-exclude').value, tags: [...filterState.tags] },
     };
   }
   let prefsTimer = null;

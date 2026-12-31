@@ -1038,7 +1038,7 @@
         <div class="cap-filter-row" id="filter-types" role="group" aria-label="Model types"></div>
         <div class="cap-filter-row" id="filter-caps" role="group" aria-label="Capabilities filter"></div>
       </div>
-      <div class="toolbar-help">Types: pick one or more (OR; none = all). Capabilities: click = ✓ must have, click again = ✕ must not have, 3rd click = clear (AND). Include/exclude supports tokens like family:deepseek.</div>
+      <div class="toolbar-help">Types: pick one or more (OR; none = all). Capabilities: click = ✓ has, 2nd click = ✕ lacks, 3rd click = clear (AND). Include/exclude supports tokens like family:deepseek.</div>
       <div class="active-filters" id="active-filters"></div>
     </div>
     <div class="quick-usage" id="quick-usage"></div>
@@ -1605,11 +1605,11 @@
     if (t === 'transcription' || /whisper/.test(slug)) return 'stt';
     if (t === 'speech' || /orpheus|playai-tts|-tts\b/.test(slug)) return 'tts';
     if (t === 'embedding' || /embed|nvclip|rerank/.test(slug)) return 'embedding';
-    if (/lyria/.test(slug)) return 'music';
-    if (t === 'image' || (out.length && out.every(x => x === 'image'))) return 'image';
-    if (t === 'video' || (out.length && out.every(x => x === 'video'))) return 'video';
     if (/prompt-guard|safety-guard|nemoguard|synthetic-video-detector/.test(slug) || desc.startsWith('safety model for policy screening')) return 'classifier';
-    if (out.length && out.every(x => x === 'audio')) return 'tts';
+    if (/lyria/.test(slug)) return 'music';
+    if (t === 'image' || out.includes('image') || /-image\b|nano-banana/.test(slug)) return 'image';
+    if (t === 'video' || out.includes('video')) return 'video';
+    if (out.includes('audio')) return 'tts';
     return 'chat';
   }
   function renderCapIcons(entry, kind) {
@@ -2048,11 +2048,11 @@
         + TYPE_CHIP_DEFS.map(([k, ic, lbl]) => `<button type="button" class="cap-chip ${filterState.kinds.has(k) ? 'on' : ''}" data-type-chip="${k}">${ic} ${escapeHtml(lbl)}</button>`).join('');
     }
     if (capEl) {
-      capEl.innerHTML = `<span class="cap-filter-lbl">Can / Can't</span>`
+      capEl.innerHTML = `<span class="cap-filter-lbl">Capabilities</span>`
         + CAP_CHIP_DEFS.map(([k, ic, lbl]) => {
           const st = filterState.capReq[k] || '';
           const pre = st === 'yes' ? '✓ ' : (st === 'no' ? '✕ ' : '');
-          const ttl = st === 'yes' ? 'Must have (click for must NOT have)' : (st === 'no' ? 'Must NOT have (click to clear)' : 'Any (click for must have)');
+          const ttl = st === 'yes' ? 'Has this capability (click for lacks)' : (st === 'no' ? 'Lacks this capability (click to clear)' : 'Any (click for has)');
           return `<button type="button" class="cap-chip ${st}" data-cap-chip="${k}" title="${ttl}">${pre}${ic} ${escapeHtml(lbl)}</button>`;
         }).join('');
     }

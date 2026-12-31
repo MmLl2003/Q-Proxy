@@ -389,11 +389,11 @@ function inferModelKind(entry) {
   if (t === 'transcription' || /whisper/.test(slug)) return 'stt';
   if (t === 'speech' || /orpheus|playai-tts|-tts\b/.test(slug)) return 'tts';
   if (t === 'embedding' || /embed|nvclip|rerank/.test(slug)) return 'embedding';
-  if (/lyria/.test(slug)) return 'music';
-  if (t === 'image' || (out.length && out.every(x => x === 'image'))) return 'image';
-  if (t === 'video' || (out.length && out.every(x => x === 'video'))) return 'video';
   if (/prompt-guard|safety-guard|nemoguard|synthetic-video-detector/.test(slug) || desc.startsWith('safety model for policy screening')) return 'classifier';
-  if (out.length && out.every(x => x === 'audio')) return 'tts';
+  if (/lyria/.test(slug)) return 'music';
+  if (t === 'image' || out.includes('image') || /-image\b|nano-banana/.test(slug)) return 'image';
+  if (t === 'video' || out.includes('video')) return 'video';
+  if (out.includes('audio')) return 'tts';
   return 'chat';
 }
 async function refreshModelsDevMeta() {

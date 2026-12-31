@@ -1482,6 +1482,7 @@
     if (rpm > 0) derived.push({ unit: 'requests', amount: rpm, reset: 'per-minute' });
     if (tpm > 0) derived.push({ unit: 'tokens-total', amount: tpm, reset: 'per-minute' });
     if (rpd > 0) derived.push({ unit: 'requests', amount: rpd, reset: 'per-day' });
+    else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: 50, reset: 'per-day' });
     const allRules = rules.length ? rules : derived;
     const effectiveMaxPrompt = (contextLimit && tpm > 0) ? Math.min(contextLimit, tpm) : (contextLimit || (tpm > 0 ? tpm : null));
     let tier = 'budgeted', binding = '';
@@ -1713,7 +1714,8 @@
       if (!bits.length) bits.push('none set — not tracked (Edit to add RPM / TPM / RPD)');
       if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
     } else if (hop.provider === 'openrouter') {
-      bits.push('50 requests/day per key, shared by every model · resets 00:00 UTC');
+      // Countdown banner above the section + the "0 / 50" pool meter below already show both count and reset time.
+      if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens`);
     } else if (hop.tpmLimit) {
       bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
     }
@@ -2181,6 +2183,20 @@
   let lastGoogleUsage = [];
   let lastKeyPools = [];
   let lastAmdPricing = {};
+  let lastOpenRouterMeta = {};
+  function openrouterContextLine(model) {
+    const m = lastOpenRouterMeta && lastOpenRouterMeta[model];
+    if (!m || !m.contextLength) return '';
+    return Number(m.contextLength).toLocaleString() + ' tokens' + (m.maxOut ? ` (max out ${Number(m.maxOut).toLocaleString()})` : '');
+  }
+  function openrouterPriceLine(model) {
+    const m = lastOpenRouterMeta && lastOpenRouterMeta[model];
+    if (!m) return '';
+    const p = Number(m.prompt || 0), c = Number(m.completion || 0), ca = Number(m.cacheRead || 0);
+    if (p <= 0 && c <= 0 && ca <= 0) return ''; // hide $0 / $0 on free models
+    const f = x => '$' + +(x * 1e6).toFixed(4);
+    return `${f(p)} in · ${f(c)} out${ca > 0 ? ` · ${f(ca)} cache` : ''} / 1M`;
+  }
   function amdPriceLine(model) {
     const p = lastAmdPricing && (lastAmdPricing[model] || lastAmdPricing[String(model || '').replace(/-\d{4}$/, '')]);
     if (!p) return '';
@@ -2231,6 +2247,8 @@
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
         ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v">${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
         ${entry.provider === 'amd' && amdPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(amdPriceLine(entry.model))}</span></div>` : ''}
+        ${entry.provider === 'openrouter' && openrouterContextLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(openrouterContextLine(entry.model))}</span></div>` : ''}
+        ${entry.provider === 'openrouter' && openrouterPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Price</span><span class="model-meta-v">${escapeHtml(openrouterPriceLine(entry.model))}</span></div>` : ''}
         <div class="model-meta-row"><span class="model-meta-k">Model group</span><span class="model-meta-v">${escapeHtml(item.family)}</span></div>
         ${fallbackCountRow}
         ${fallbackRow}
@@ -2617,7 +2635,9 @@
         lastGoogleUsage = usageRes.googleUsage || [];
         lastKeyPools = usageRes.keyPools || [];
     lastAmdPricing = usageRes.amdModelPricing || {};
+    lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
         lastAmdPricing = usageRes.amdModelPricing || {};
+    lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
         renderQuickUsage(currentModels, lastUsageList);
         renderUsage(usageRes);
       }
@@ -5323,6 +5343,7 @@
     lastGoogleUsage = usageRes.googleUsage || [];
     lastKeyPools = usageRes.keyPools || [];
     lastAmdPricing = usageRes.amdModelPricing || {};
+    lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
     renderFilterControls(modelsRes.models);
     const usageIndex = buildUsageIndex(usageRes.providerUsage);
     renderStats(modelsRes.models);

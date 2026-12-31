@@ -350,6 +350,31 @@ function amdPointsSnapshot() {
   const slot = creditPoolUsage('amd', AMD_KEY_ENV_NAME, AMD_RESET_UTC_HOUR, AMD_DAILY_BASE_CAP);
   return [{ envName: AMD_KEY_ENV_NAME, used: +slot.used.toFixed(4), cap: slot.cap, inputTokens: slot.inputTokens, outputTokens: slot.outputTokens, cachedTokens: slot.cachedTokens, requests: slot.requests, resetUtcHour: AMD_RESET_UTC_HOUR }];
 }
+// Live OpenRouter metadata (public /api/v1/models — no auth needed): context_length + pricing.
+// Free ($0/$0) models keep pricing hidden on cards; paid models show $/1M automatically.
+const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead } }
+async function refreshOpenRouterMeta() {
+  try {
+    const r = await axios.get('https://openrouter.ai/api/v1/models', { timeout: 20000 });
+    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+    let loaded = 0;
+    for (const row of rows) {
+      if (!row?.id) continue;
+      const p = row.pricing || {};
+      openrouterModelMeta[row.id] = {
+        contextLength: Number(row.context_length) || 0,
+        maxOut: Number(row.top_provider?.max_completion_tokens) || 0,
+        prompt: Number(p.prompt) || 0,
+        completion: Number(p.completion) || 0,
+        cacheRead: Number(p.input_cache_read) || 0,
+      };
+      loaded++;
+    }
+    if (loaded) log('INFO', `[openrouter] loaded live context & pricing metadata for ${loaded} model(s)`);
+  } catch (e) {
+    log('WARN', `[openrouter] could not refresh /models metadata: ${e.message}`);
+  }
+}
 async function refreshAmdPricing() {
   if (!AMD_API_KEY) return;
   try {
@@ -2609,6 +2634,7 @@ function classifyHop(pc, sampleTokens = 8000) {
   if (l.rpm > 0) derived.push({ unit: 'requests', amount: l.rpm, reset: 'per-minute', scope: 'this-account' });
   if (l.tpm > 0) derived.push({ unit: 'tokens-total', amount: l.tpm, reset: 'per-minute', scope: 'this-account' });
   if (l.rpd > 0) derived.push({ unit: 'requests', amount: l.rpd, reset: 'per-day', scope: pc.provider === 'openrouter' ? 'this-account' : 'this-model' });
+  else if (pc.provider === 'openrouter' && poolType === 'renewable') derived.push({ unit: 'requests', amount: (typeof OPENROUTER_DAILY_CAP === 'number' ? OPENROUTER_DAILY_CAP : 50), reset: 'per-day', scope: 'this-account' });
   if (contextLimit) derived.push({ unit: 'context-max', amount: contextLimit, reset: 'none', scope: 'this-model' });
   const allRules = rules.length ? rules : derived;
   const effectiveMaxPrompt = (contextLimit && l.tpm > 0) ? Math.min(contextLimit, l.tpm) : (contextLimit || (l.tpm > 0 ? l.tpm : null));
@@ -4514,6 +4540,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     googleCalibration: Object.fromEntries(Object.entries(googleCalibration).map(([m, c]) => [m, { requests: c.n, estimated: c.est, actual: c.actual, ratio: c.est ? +(c.actual / c.est).toFixed(3) : null }])),
     amdPointsPool: amdPointsSnapshot(),
     amdModelPricing,
+    openrouterModelMeta,
     providerResets: providerResetInfo()
   });
 });
@@ -6502,6 +6529,7 @@ async function bootstrapConfigAndStart() {
     log('INFO', `Server clock: ${new Date().toISOString()} | TZ env: ${process.env.TZ || '(unset → UTC)'} | zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone} — all log stamps are UTC`);
     log('INFO', `OpenRouter keys loaded: ${OPENROUTER_KEYS.length}`);
     refreshAmdPricing().catch(() => {});
+    refreshOpenRouterMeta().catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);
     log('INFO', `GitHub sync: ${GITHUB_SYNC_ENABLED ? `enabled (${GITHUB_REPO}@${GITHUB_BRANCH}${GITHUB_USAGE_BRANCH !== GITHUB_BRANCH ? `, usage@${GITHUB_USAGE_BRANCH}` : ''})` : (DATA_DIR_PERSISTENT ? `disabled — state is on the persistent disk (${DATA_DIR})` : 'disabled — admin edits will NOT survive a restart')}`);

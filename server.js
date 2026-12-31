@@ -2254,14 +2254,35 @@ function parseThinkTags(rawText) {
 // ============================================================
 const providerUsage = {}; // { "nvidia|z-ai/glm-5.2": { count, errors, lastUsed, lastStatus } }
 
-function trackUsage(provider, model, ok, status) {
+function trackUsage(provider, model, ok, status, latencyMs) {
   const k = `${provider}|${model}`;
   if (!providerUsage[k]) providerUsage[k] = { provider, model, count: 0, errors: 0, lastUsed: null, lastStatus: null, skips: 0, lastSkipReason: null, lastSkipAt: null };
   const u = providerUsage[k];
-  if (ok) u.count++; else u.errors++;
+  const nowIso = new Date().toISOString();
+  if (ok) {
+    u.count++;
+    u.lastOkAt = nowIso;
+    u.failStreak = 0;
+    if (Number.isFinite(latencyMs) && latencyMs >= 0) {
+      u.lastLatencyMs = Math.round(latencyMs);
+      if (!Array.isArray(u._okLats)) u._okLats = [];
+      u._okLats.push(u.lastLatencyMs);
+      if (u._okLats.length > 10) u._okLats.shift();
+    }
+  } else {
+    u.errors++;
+    u.failStreak = (u.failStreak || 0) + 1;
+    if (status) u.lastErrStatus = status;
+  }
   markUsageCountsDirty();
-  u.lastUsed = new Date().toISOString();
+  u.lastUsed = nowIso;
   u.lastStatus = ok ? 'ok' : (status || 'error');
+}
+function medianOf(arr) {
+  if (!Array.isArray(arr) || !arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
 // A "skip" is a hop that was passed over in favor of the next one in the
@@ -2512,8 +2533,68 @@ async function isQuotaExhaustedError(err) { return QUOTA_EXHAUSTED_PATTERNS.test
 // can opt out with `"retryAsUnlimited": false` on that hop without having
 // to touch limitType/dailyCap (which also drive other display/budgeting
 // logic).
+function classifyHop(pc, sampleTokens = 8000) {
+  if (!pc || typeof pc !== 'object') return { poolType: 'renewable', tier: 'budgeted', isProtected: false, realMoney: false, privacy: '', binding: '', effectiveMaxPrompt: null, effectiveRpm: null, rules: [] };
+  const l = declaredLimits(pc);
+  let poolType = pc.poolType || '';
+  if (!poolType) {
+    if (pc.limitType === 'paid') poolType = 'paid';
+    else if (pc.limitType === 'unlimited' || pc.provider === 'nvidia') poolType = 'unlimited';
+    else if (pc.limitType === 'credits') poolType = 'practically-paid';
+    else poolType = 'renewable';
+  }
+  const hasNeverResetRule = Array.isArray(pc.limitRules) && pc.limitRules.some(r => r && r.reset === 'never');
+  if (hasNeverResetRule && poolType !== 'paid') poolType = 'practically-paid';
+  const realMoney = poolType === 'paid';
+  const isProtected = (poolType === 'paid' || poolType === 'practically-paid') && pc.spendableOverride !== true;
+  const privacy = pc.privacy || (pc.provider === 'google' ? 'may-train' : '');
+  const contextLimit = Number(pc.contextLimit ?? pc.tpmLimit) || null;
+  const minOutputTokens = Number(pc.minOutputTokens ?? pc.maxTokens) || null;
+  const rules = Array.isArray(pc.limitRules) ? pc.limitRules.filter(r => r && r.unit) : [];
+  const derived = [];
+  if (l.rpm > 0) derived.push({ unit: 'requests', amount: l.rpm, reset: 'per-minute', scope: 'this-account' });
+  if (l.tpm > 0) derived.push({ unit: 'tokens-total', amount: l.tpm, reset: 'per-minute', scope: 'this-account' });
+  if (l.rpd > 0) derived.push({ unit: 'requests', amount: l.rpd, reset: 'per-day', scope: pc.provider === 'openrouter' ? 'this-account' : 'this-model' });
+  if (contextLimit) derived.push({ unit: 'context-max', amount: contextLimit, reset: 'none', scope: 'this-model' });
+  const allRules = rules.length ? rules : derived;
+  const effectiveMaxPrompt = (contextLimit && l.tpm > 0) ? Math.min(contextLimit, l.tpm) : (contextLimit || (l.tpm > 0 ? l.tpm : null));
+  const effectiveRpm = (l.rpm > 0 && l.tpm > 0) ? Math.min(l.rpm, Math.max(1, Math.floor(l.tpm / Math.max(1, sampleTokens)))) : (l.rpm > 0 ? l.rpm : (l.tpm > 0 ? Math.max(1, Math.floor(l.tpm / Math.max(1, sampleTokens))) : null));
+  let tier = 'budgeted';
+  let binding = '';
+  if (isProtected) {
+    tier = 'protected';
+    binding = realMoney ? 'REAL MONEY' : 'non-renewable';
+  } else {
+    const dailyRules = allRules.filter(r => (r.reset === 'per-day' || r.reset === 'per-month') && Number(r.amount) > 0);
+    const minRules = allRules.filter(r => (r.reset === 'per-minute' || r.reset === 'per-second') && Number(r.amount) > 0);
+    let worstDailyPct = 0, worstDailyLabel = '';
+    for (const r of dailyRules) {
+      const pct = 100 / Number(r.amount);
+      if (pct > worstDailyPct) {
+        worstDailyPct = pct;
+        worstDailyLabel = `${Number(r.amount).toLocaleString()}/${r.reset === 'per-month' ? 'mo' : 'd'} (${pct >= 1 ? Math.round(pct) : pct.toFixed(1)}%/call)`;
+      }
+    }
+    if (poolType === 'unlimited' && !dailyRules.length && !minRules.length) {
+      tier = 'disposable'; binding = '∞';
+    } else if (worstDailyPct >= 2) {
+      tier = 'scarce'; binding = worstDailyLabel;
+    } else if (worstDailyPct > 0.1) {
+      tier = 'budgeted'; binding = worstDailyLabel;
+    } else if (minRules.length) {
+      tier = 'paceable';
+      const mr = minRules.find(r => r.unit.startsWith('tokens')) || minRules[0];
+      binding = `${Number(mr.amount).toLocaleString()} ${mr.unit.startsWith('tokens') ? 'tpm' : 'rpm'}`;
+    } else {
+      tier = 'disposable'; binding = dailyRules.length ? worstDailyLabel : '∞';
+    }
+  }
+  return { poolType, tier, isProtected, realMoney, privacy, binding, contextLimit, minOutputTokens, effectiveMaxPrompt, effectiveRpm, rules: allRules };
+}
 function isUnlimitedRetryHop(providerConfig) {
   if (typeof providerConfig.retryAsUnlimited === 'boolean') return providerConfig.retryAsUnlimited;
+  if (providerConfig.burnsOnFail === true) return false;
+  if (classifyHop(providerConfig).isProtected) return false;
   if (providerConfig.limitType === 'unlimited') return true;
   if (providerConfig.provider === 'nvidia') return true;
   if (providerConfig.provider === 'literouter' && isLiterouterPremium(providerConfig)) return false; // pooled cap, not actually unlimited
@@ -2999,7 +3080,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
           }
         );
         if (pickedGoogleKey) noteGoogleUse(providerConfig.model, pickedGoogleKey.keyIndex, response.status, true, googleEstTokens, pickedGoogleKey.soft ? { sentOverOurCount: true } : null);
-        trackUsage(providerConfig.provider, providerConfig.model, true);
+        trackUsage(providerConfig.provider, providerConfig.model, true, null, Date.now() - attemptStartedAt);
         clearRequestWarning(providerConfig);   // it answered: whatever the provider said before is out of date
         attempts.push({
           provider: providerConfig.provider, model: providerConfig.model, outcome: 'used',
@@ -3112,7 +3193,13 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         const timedOutHandOver = cls.tag === 'TIMEOUT' && tw.why === 'same-model';
         if (unlimited && budgetLeft && attemptsLeft && !timedOutHandOver) {
           const delay = backoffDelayMs(attemptNum);
-          log('WARN', `[${cls.tag}] ${who} attempt ${attemptNum}/${maxAttempts} failed after ${(Date.now() - attemptStartedAt) < 1000 ? `${Date.now() - attemptStartedAt}ms` : shortDuration(Date.now() - attemptStartedAt)} (${reasonWithMsg}; timeout set to ${shortDuration(tw.ms)}${status ? `, HTTP ${status} came back from the provider` : ', no HTTP answer'}) — retrying in ${delay}ms (retry window ${retryElapsed}/${budgetMs}ms${isLastHop && providers.length > 1 ? ', last hop: nothing to fall back to' : ''})...`);
+          const hopCls = classifyHop(providerConfig);
+          const silentHammer = (hopCls.tier === 'disposable' || providerConfig.provider === 'nvidia' || providerConfig.provider === 'zai') && providerConfig.burnsOnFail !== true && !hopCls.isProtected;
+          if (silentHammer) {
+            log('INFO', `⏳ still trying ${who} (attempt ${attemptNum}, ${shortDuration(Date.now() - hopStartedAt)} elapsed — ${cls.tag}${status ? ` ${status}` : ''})`);
+          } else {
+            log('WARN', `[${cls.tag}] ${who} attempt ${attemptNum}/${maxAttempts} failed after ${(Date.now() - attemptStartedAt) < 1000 ? `${Date.now() - attemptStartedAt}ms` : shortDuration(Date.now() - attemptStartedAt)} (${reasonWithMsg}; timeout set to ${shortDuration(tw.ms)}${status ? `, HTTP ${status} came back from the provider` : ', no HTTP answer'}) — retrying in ${delay}ms (retry window ${retryElapsed}/${budgetMs}ms${isLastHop && providers.length > 1 ? ', last hop: nothing to fall back to' : ''})...`);
+          }
           await sleep(delay);
           continue;
         }
@@ -4343,7 +4430,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
 
   res.json({
     perKeyLimits,
-    providerUsage: Object.values(providerUsage),
+    providerUsage: Object.values(providerUsage).map(({ _okLats, ...rest }) => ({ ...rest, medianLatencyMs: medianOf(_okLats) })),
     openrouter: { selfTracked: openrouterSelfTracked },
     providerQuotas: Object.keys(PROVIDER_QUOTAS).map(getProviderQuotaSnapshot),
     literouterKeysLoaded: LITEROUTER_KEYS.length,

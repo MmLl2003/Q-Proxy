@@ -387,6 +387,13 @@
   .badge.credits { color: var(--credits); background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.3); }
   .badge.unlimited { color: var(--unlimited); background: rgba(96,165,250,.1); border-color: rgba(96,165,250,.3); }
   .badge.paid { color: var(--credits); background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.3); }
+  .badge.tier-disposable { color: #60A5FA; background: rgba(96,165,250,.09); border-color: rgba(96,165,250,.28); }
+  .badge.tier-paceable { color: #38BDF8; background: rgba(56,189,248,.09); border-color: rgba(56,189,248,.28); }
+  .badge.tier-budgeted { color: #A78BFA; background: rgba(167,139,250,.09); border-color: rgba(167,139,250,.28); }
+  .badge.tier-scarce { color: #FB923C; background: rgba(251,146,60,.11); border-color: rgba(251,146,60,.34); }
+  .badge.tier-protected { color: #F87171; background: rgba(248,113,113,.11); border-color: rgba(248,113,113,.35); }
+  .badge.privacy-train { color: #FBBF24; background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.3); }
+  .badge.health-chip { color: var(--text-dim); background: rgba(255,255,255,.04); border-color: var(--border); font-family: var(--font-mono); font-size: 10px; }
   /* Test / Edit / Remove stay together as one group on the right of the card's first row */
   .card-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .edit-btn, .del-btn { border-radius: 6px; padding: 3px 9px; font-size: 11.5px; }
@@ -1455,14 +1462,77 @@
     return (base.match(/[a-z0-9]+(?:-[a-z0-9]+)?/) || ['other'])[0];
   }
 
+  function classifyHopClient(pc, sampleTokens = 8000) {
+    if (!pc || typeof pc !== 'object') return { poolType: 'renewable', tier: 'budgeted', isProtected: false, realMoney: false, privacy: '', binding: '', effectiveMaxPrompt: null };
+    const rpm = Number(pc.rpm) || 0, tpm = Number(pc.tpm) || 0, rpd = Number(pc.rpd) || Number(pc.dailyCap) || 0;
+    let poolType = pc.poolType || '';
+    if (!poolType) {
+      if (pc.limitType === 'paid') poolType = 'paid';
+      else if (pc.limitType === 'unlimited' || pc.provider === 'nvidia') poolType = 'unlimited';
+      else if (pc.limitType === 'credits') poolType = 'practically-paid';
+      else poolType = 'renewable';
+    }
+    if (Array.isArray(pc.limitRules) && pc.limitRules.some(r => r && r.reset === 'never') && poolType !== 'paid') poolType = 'practically-paid';
+    const realMoney = poolType === 'paid';
+    const isProtected = (poolType === 'paid' || poolType === 'practically-paid') && pc.spendableOverride !== true;
+    const privacy = pc.privacy || (pc.provider === 'google' ? 'may-train' : '');
+    const contextLimit = Number(pc.contextLimit ?? pc.tpmLimit) || null;
+    const rules = Array.isArray(pc.limitRules) ? pc.limitRules.filter(r => r && r.unit) : [];
+    const derived = [];
+    if (rpm > 0) derived.push({ unit: 'requests', amount: rpm, reset: 'per-minute' });
+    if (tpm > 0) derived.push({ unit: 'tokens-total', amount: tpm, reset: 'per-minute' });
+    if (rpd > 0) derived.push({ unit: 'requests', amount: rpd, reset: 'per-day' });
+    const allRules = rules.length ? rules : derived;
+    const effectiveMaxPrompt = (contextLimit && tpm > 0) ? Math.min(contextLimit, tpm) : (contextLimit || (tpm > 0 ? tpm : null));
+    let tier = 'budgeted', binding = '';
+    if (isProtected) {
+      tier = 'protected';
+      binding = realMoney ? 'REAL MONEY' : 'non-renewable';
+    } else {
+      const dailyRules = allRules.filter(r => (r.reset === 'per-day' || r.reset === 'per-month') && Number(r.amount) > 0);
+      const minRules = allRules.filter(r => (r.reset === 'per-minute' || r.reset === 'per-second') && Number(r.amount) > 0);
+      let worstDailyPct = 0, worstDailyLabel = '';
+      for (const r of dailyRules) {
+        const pct = 100 / Number(r.amount);
+        if (pct > worstDailyPct) {
+          worstDailyPct = pct;
+          worstDailyLabel = `${Number(r.amount).toLocaleString()}/${r.reset === 'per-month' ? 'mo' : 'd'} (${pct >= 1 ? Math.round(pct) : pct.toFixed(1)}%/call)`;
+        }
+      }
+      if (poolType === 'unlimited' && !dailyRules.length && !minRules.length) { tier = 'disposable'; binding = '∞'; }
+      else if (worstDailyPct >= 2) { tier = 'scarce'; binding = worstDailyLabel; }
+      else if (worstDailyPct > 0.1) { tier = 'budgeted'; binding = worstDailyLabel; }
+      else if (minRules.length) {
+        tier = 'paceable';
+        const mr = minRules.find(r => r.unit.startsWith('tokens')) || minRules[0];
+        binding = `${Number(mr.amount).toLocaleString()} ${mr.unit.startsWith('tokens') ? 'tpm' : 'rpm'}`;
+      } else { tier = 'disposable'; binding = dailyRules.length ? worstDailyLabel : '∞'; }
+    }
+    return { poolType, tier, isProtected, realMoney, privacy, binding, effectiveMaxPrompt };
+  }
+  function hopHealthChip(entry) {
+    const u = lastRenderUsageIndex && lastRenderUsageIndex[entry.provider + '|' + entry.model];
+    if (!u) return '';
+    const fmtMs = ms => ms < 1000 ? `${ms}ms` : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m${Math.round((ms % 60000) / 1000) ? ` ${Math.round((ms % 60000) / 1000)}s` : ''}`;
+    if (u.failStreak >= 2) {
+      const since = u.lastOkAt ? `, last ok ${fmtAgo(u.lastOkAt)}` : '';
+      return `<span class="badge health-chip" title="Recent consecutive errors on this hop (factual — not a permanent status)">${u.failStreak}× ${escapeHtml(String(u.lastErrStatus || 'err'))}${since}</span>`;
+    }
+    const lat = u.medianLatencyMs ?? u.lastLatencyMs;
+    if (u.lastOkAt && lat != null) return `<span class="badge health-chip" title="Median recent OK latency">ok ~${fmtMs(lat)}</span>`;
+    return '';
+  }
   function inferTags(id, entry) {
     const family = inferFamily(id, entry);
+    const cls = classifyHopClient(entry);
     const tags = [
       `provider:${entry.provider || 'unknown'}`,
       `family:${family}`,
       `status:${entry.status || 'active'}`,
-      `limit:${entry.limitType || 'rate-limited'}`
+      `limit:${entry.limitType || 'rate-limited'}`,
+      `tier:${cls.tier}`
     ];
+    if (cls.privacy === 'may-train') tags.push('privacy:may-train');
     if (entry.reasoningSchema) tags.push(`reasoning:${entry.reasoningSchema}`);
     return { family, tags };
   }
@@ -2126,11 +2196,17 @@
       : `<div class="model-meta-row"><span class="model-meta-k">Routing</span><span class="model-meta-v">Direct provider variant</span></div>`;
     const notesLine = entry.notes ? `<div class="model-notes">${escapeHtml(entry.notes)}</div>` : '';
     const tags = item.tags.map(tag => `<button class="model-tag ${filterState.tags.has(tag) ? 'active' : ''}" type="button" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('');
+    const cls = classifyHopClient(entry);
+    const tierText = cls.realMoney ? 'REAL MONEY' : (cls.poolType === 'practically-paid' && cls.isProtected ? 'PRACTICALLY PAID' : cls.tier.toUpperCase());
+    const tierTitle = `Effective tier: ${cls.tier}${cls.binding ? ' · ' + cls.binding : ''}${cls.effectiveMaxPrompt ? ' · max prompt ~' + cls.effectiveMaxPrompt.toLocaleString() : ''}`;
+    const healthChip = hopHealthChip(entry);
     return `<div class="model-card" data-id="${escapeHtml(id)}">
       <div class="model-card-top">
         <span class="model-id copyable" data-copy="${escapeHtml(id)}" title="Click to copy">${escapeHtml(id)}</span>
         <span class="badge ${entry.status || 'active'}">${entry.status || 'active'}</span>
-        <span class="badge ${entry.limitType || 'rate-limited'}">${entry.limitType || 'rate-limited'}</span>
+        <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>
+        ${cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
+        ${healthChip}
         ${entry.reasoningSchema ? `<span class="badge rate-limited">reasoning: ${escapeHtml(entry.reasoningSchema)}</span>` : ''}
         ${entry.custom ? `<span class="badge rate-limited">🗂 custom bundle</span>` : ''}
         ${USER_MODE && currentMine[id] ? `<span class="badge rate-limited" title="You made this bundle; only you can use it">✎ yours</span>` : (Array.isArray(entry.private) && entry.private.length ? `<span class="badge rate-limited" title="Only these users (and the Admin) can see and call this model">🔒 private: ${escapeHtml(entry.private.join(', '))}</span>` : '')}
@@ -2850,7 +2926,7 @@
   const WAIT_TICK_RE = /⏳\s*still waiting for\s+(.+?)\s+to start answering\s+[—-]\s+(.+?)\s+and no output yet/;
   const KEEP_ALIVE_RE = /sending keep-alive pings to the client/;
   const PATIENCE_RE = /^\[patience\]/;
-  const WAIT_EXTRA_INFO_RE = /^max_tokens raised\b|client disconnected after\b|request ended\s+[—-]|first output arrived after\b/;
+  const WAIT_EXTRA_INFO_RE = /^max_tokens raised\b|client disconnected after\b|request ended\s+[—-]|first output arrived after\b|⏳\s*still trying\b/;
   const RETRY_WARN_RE = /attempt\s+\d+\/\d+\s+failed after|retrying in\s+\d+ms|^\[CLIENT_GONE\]|client already disconnected\s+[—-]\s+not retrying/;
   function isWaitNoiseLine(l) {
     if (!l || !l.msg) return false;
@@ -3548,7 +3624,7 @@
   let editingCustomFlag = false; // top-level "custom bundle" flag for the entry being edited
 
   function emptyHop() {
-    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', limitType: 'unlimited', notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
+    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', limitType: 'unlimited', poolType: '', privacy: '', burnsOnFail: '', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
   }
 
   function normalizeReasoningForSchema(h) {
@@ -4109,6 +4185,9 @@
         reasoningOffValue: typeof cur.reasoningOffValue === 'string' ? cur.reasoningOffValue : '',
         reasoningThinkingOff: cur.reasoningThinkingOff === true,
         status: cur.status || 'active', limitType: cur.limitType || 'rate-limited', notes: cur.notes || '',
+        poolType: cur.poolType || '', privacy: cur.privacy || '',
+        burnsOnFail: typeof cur.burnsOnFail === 'boolean' ? String(cur.burnsOnFail) : '',
+        spendableOverride: cur.spendableOverride === true,
         tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '',
         retryAsUnlimited: typeof cur.retryAsUnlimited === 'boolean' ? String(cur.retryAsUnlimited) : '',
         finishAfterDisconnect: typeof cur.finishAfterDisconnect === 'boolean' ? String(cur.finishAfterDisconnect) : '',
@@ -4150,6 +4229,11 @@
       if (Object.keys(lk).length) entry.reasoningLocks = lk;
       if (h.reasoningSchema && h.reasoningOffValue) { entry.reasoningOffValue = h.reasoningOffValue; if (h.reasoningThinkingOff === true) entry.reasoningThinkingOff = true; }
       if (h.notes && h.notes.trim()) entry.notes = h.notes.trim();
+      if (['renewable', 'accumulating', 'practically-paid', 'paid', 'unlimited'].includes(h.poolType)) entry.poolType = h.poolType;
+      if (['no-train', 'may-train'].includes(h.privacy)) entry.privacy = h.privacy;
+      if (h.burnsOnFail === 'true') entry.burnsOnFail = true;
+      else if (h.burnsOnFail === 'false') entry.burnsOnFail = false;
+      if (h.spendableOverride === true) entry.spendableOverride = true;
       if (h.tpmLimit !== '' && h.tpmLimit != null) entry.tpmLimit = parseInt(h.tpmLimit, 10);
       if (h.dailyCap !== '' && h.dailyCap != null) entry.dailyCap = parseInt(h.dailyCap, 10);
       if (h.rpm !== '' && h.rpm != null) entry.rpm = parseInt(h.rpm, 10);
@@ -4530,6 +4614,10 @@
           ${renderCfgTest(h, i)}`}
           <div class="field"><label>Status</label><select data-f="status" data-idx="${i}">${['active', 'experimental', 'deprecated', 'disabled'].map(st => `<option value="${st}" ${h.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
           <div class="field"><label>Limit type</label><select data-f="limitType" data-idx="${i}">${['rate-limited', 'credits', 'unlimited', 'paid'].map(st => `<option value="${st}" ${h.limitType === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
+          <div class="field"><label title="Renewability / protection tier. Practically paid = non-renewable free permanent/welcome/referral credits (protected just like paid unless spendable override is checked).">Pool / renewability (opt.)</label><select data-f="poolType" data-idx="${i}"><option value="" ${h.poolType === '' ? 'selected' : ''}>Auto (from limit type)</option><option value="unlimited" ${h.poolType === 'unlimited' ? 'selected' : ''}>Unlimited (∞)</option><option value="renewable" ${h.poolType === 'renewable' ? 'selected' : ''}>Renewable (use-or-lose reset)</option><option value="accumulating" ${h.poolType === 'accumulating' ? 'selected' : ''}>Accumulating (free rollover)</option><option value="practically-paid" ${h.poolType === 'practically-paid' ? 'selected' : ''}>Practically paid (finite rollover)</option><option value="paid" ${h.poolType === 'paid' ? 'selected' : ''}>Paid (REAL MONEY)</option></select></div>
+          <div class="field"><label title="Whether free-tier prompts/replies may be logged or used for training.">Data privacy (opt.)</label><select data-f="privacy" data-idx="${i}"><option value="" ${h.privacy === '' ? 'selected' : ''}>Auto (${h.provider === 'google' ? 'may-train' : 'unknown'})</option><option value="no-train" ${h.privacy === 'no-train' ? 'selected' : ''}>No training</option><option value="may-train" ${h.privacy === 'may-train' ? 'selected' : ''}>May train / review</option></select></div>
+          <div class="field"><label title="Does a failed/timed-out attempt still consume quota or credits? If Yes, silent hammering is disabled.">Failed try burns quota? (opt.)</label><select data-f="burnsOnFail" data-idx="${i}"><option value="" ${h.burnsOnFail === '' ? 'selected' : ''}>Auto</option><option value="false" ${h.burnsOnFail === 'false' ? 'selected' : ''}>No (safe to retry silently)</option><option value="true" ${h.burnsOnFail === 'true' ? 'selected' : ''}>Yes (careful — no hammering)</option></select></div>
+          <div class="field"><label class="check-label" style="margin-top:18px;" title="Use this for huge/expiring non-renewable grants (like a 12-month student credit) that you explicitly want treated as spendable."><input type="checkbox" data-f="spendableOverride" data-idx="${i}" ${h.spendableOverride ? 'checked' : ''}> Spendable override (treat finite grant as usable)</label></div>
           <div class="field"> <label title="Skip this hop when a single request's estimated INPUT size is bigger than this. Not a per-minute budget — that is TPM (Google) below.">Max request size, tokens (opt.)</label><input type="number" data-f="tpmLimit" data-idx="${i}" value="${h.tpmLimit}"></div>
           ${h.provider === 'google' ? `<div class="field"><label>RPM — requests/min (Google, opt.)</label><input type="number" data-f="rpm" data-idx="${i}" value="${h.rpm}" placeholder="blank = not tracked"></div>
           <div class="field"><label>TPM — input tokens/min (Google, opt.)</label><input type="number" data-f="tpm" data-idx="${i}" value="${h.tpm}" placeholder="blank = not tracked"></div>
@@ -4621,7 +4709,7 @@
           renderHopList();
           return;
         }
-        hopState[idx][field] = e.target.closest('.dur-grp') ? durRead(e.target) : e.target.value;
+        hopState[idx][field] = e.target.type === 'checkbox' ? e.target.checked : (e.target.closest('.dur-grp') ? durRead(e.target) : e.target.value);
       });
       el.addEventListener('change', e => {
         const idx = +e.target.dataset.idx;
@@ -4631,7 +4719,7 @@
           renderHopList();
           return;
         }
-        hopState[idx][field] = e.target.closest('.dur-grp') ? durRead(e.target) : e.target.value;
+        hopState[idx][field] = e.target.type === 'checkbox' ? e.target.checked : (e.target.closest('.dur-grp') ? durRead(e.target) : e.target.value);
         staleCfgTest(idx);
         // Daily cap only applies to (and is only shown for) literouter hops —
         // re-render so switching provider in/out of literouter shows/hides it.

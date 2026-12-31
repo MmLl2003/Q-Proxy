@@ -2213,6 +2213,7 @@
         <span class="badge ${entry.status || 'active'}">${entry.status || 'active'}</span>
         <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>
         ${cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
+        ${entry.limitsEstimated ? `<span class="badge privacy-train" title="Not listed in provider's rate-limit table — RPM/TPM/RPD are unverified (using safe conservative floor)">??? est. limits</span>` : ''}
         ${healthChip}
         ${entry.reasoningSchema ? `<span class="badge rate-limited">reasoning: ${escapeHtml(entry.reasoningSchema)}</span>` : ''}
         ${entry.custom ? `<span class="badge rate-limited">🗂 custom bundle</span>` : ''}

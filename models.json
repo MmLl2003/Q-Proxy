@@ -1110,6 +1110,7 @@
     "rpm": 5,
     "tpm": 250000,
     "rpd": 20,
-    "notes": "Added 2026-12-31 after live HTTP 200 probe. Missing from AI Studio rate-limit table; using conservative 5 RPM / 250K TPM / 20 RPD floor."
+    "notes": "Added 2026-12-31 after live HTTP 200 probe. Real RPM/TPM/RPD unknown (missing from AI Studio table) — using conservative 5/250K/20 floor until published.",
+    "limitsEstimated": true
   }
 }

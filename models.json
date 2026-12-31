@@ -1100,5 +1100,16 @@
     "status": "active",
     "poolType": "unlimited",
     "burnsOnFail": false
+  },
+  "gemini-4-helium-g": {
+    "model": "gemini-4-helium",
+    "provider": "google",
+    "status": "active",
+    "poolType": "renewable",
+    "privacy": "may-train",
+    "rpm": 5,
+    "tpm": 250000,
+    "rpd": 20,
+    "notes": "Added 2026-12-31 after live HTTP 200 probe. Missing from AI Studio rate-limit table; using conservative 5 RPM / 250K TPM / 20 RPD floor."
   }
 }

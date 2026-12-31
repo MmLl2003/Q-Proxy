@@ -3341,7 +3341,8 @@
     if (mdb) { const k = 'e:' + mdb.dataset.md; if (logMd.has(k)) logMd.delete(k); else logMd.add(k); rerenderLogs(); return; }
     const cpb = e.target.closest && e.target.closest('.cpbtn');
     if (cpb) {
-      const txt = logMsgByKey.get(cpb.dataset.cp) || '';
+      const raw = logMsgByKey.get(cpb.dataset.cp) || '';
+      const txt = raw.replace(/^(?:\[[^\]]+\]\s+)?(?:reasoning|reply|prompt)\s+[—-]\s+\d+\s+(?:chars|msgs)\s+≈\s+\d+\s+tokens[^\n]*\r?\n/, '');
       const done = () => {
         cpb.textContent = 'Copied'; cpb.classList.add('done');
         if (typeof toast === 'function') toast('Copied block text');

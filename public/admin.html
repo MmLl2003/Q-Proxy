@@ -1622,10 +1622,11 @@
       entry.poolType || entry.limitType,
       entry.reasoningSchema || '',
       entry.notes || '',
+      entry.deprecatedReason || '',
       derived.family,
       derived.tags.join(' ')
     ];
-    hops.forEach(h => parts.push(h.model || '', h.provider || '', h.notes || '', h.status || '', h.poolType || h.limitType || '', h.reasoningSchema || ''));
+    hops.forEach(h => parts.push(h.model || '', h.provider || '', h.notes || '', h.deprecatedReason || '', h.status || '', h.poolType || h.limitType || '', h.reasoningSchema || ''));
     return parts.join(' ').toLowerCase();
   }
 
@@ -1730,7 +1731,8 @@
         const label = i === 0 ? id : `${id} → fallback (${hop.provider})`;
         if (hop.status === 'deprecated') {
           const ver = hop.deprecatedVerified ? ' (verified)' : ' (unverified)';
-          add('deprecated', label, (hop.deprecatedOn ? `Deprecated by the provider, effective ${fmtDate(hop.deprecatedOn)}` : 'Marked deprecated') + ver + '.');
+          const rsn = hop.deprecatedReason ? ` — ${hop.deprecatedReason}` : '';
+          add('deprecated', label, (hop.deprecatedOn ? `Deprecated effective ${fmtDate(hop.deprecatedOn)}` : 'Deprecated') + rsn + ver + '.');
         } else if (hop.deprecatedOn) {
           const d = daysUntil(hop.deprecatedOn);
           if (d !== null && d <= 14) add('deprecating', label, d < 0 ? `Deprecation date (${fmtDate(hop.deprecatedOn)}) has passed.` : `Deprecates in ${d} day${d === 1 ? '' : 's'} (${fmtDate(hop.deprecatedOn)}).`);
@@ -2364,6 +2366,7 @@
       <div class="model-meta">
         <div class="model-meta-row"><span class="model-meta-k">Model slug</span><span class="model-meta-v">${escapeHtml(entry.model || 'n/a')}</span></div>
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
+        ${entry.status === 'deprecated' && entry.deprecatedReason ? `<div class="model-meta-row"><span class="model-meta-k">Dep. reason</span><span class="model-meta-v" style="color:var(--broken);">${escapeHtml(entry.deprecatedReason)}</span></div>` : ''}
         ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v"${entry.provider === 'openrouter' ? ' style="color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;"' : ''}>${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
         ${entry.provider === 'amd' && amdPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(amdPriceLine(entry.model))}</span></div>` : ''}
         ${modelContextLine(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(modelContextLine(entry))}</span></div>` : ''}
@@ -3792,7 +3795,7 @@
   let editingCustomFlag = false; // top-level "custom bundle" flag for the entry being edited
 
   function emptyHop() {
-    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', kind: '', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', deprecatedVerified: false, retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
+    return { model: '', provider: 'nvidia', reasoningSchema: '', reasoning: {}, reasoningFieldOptions: {}, reasoningFieldKeys: {}, reasoningFieldEnabled: {}, reasoningFieldTransport: {}, status: 'active', kind: '', poolType: 'unlimited', privacy: '', burnsOnFail: 'false', spendableOverride: false, notes: '', tpmLimit: '', dailyCap: '', rpm: '', tpm: '', rpd: '', maxTokens: '', tools: '', timeoutMs: '', freeUntil: '', deprecatedOn: '', deprecatedVerified: false, deprecatedReason: '', retryAsUnlimited: '', finishAfterDisconnect: '', maxConcurrent: '', idleTimeoutMs: '', basis: '' };
   }
 
   function normalizeReasoningForSchema(h) {
@@ -4356,7 +4359,7 @@
         poolType: cur.poolType || classifyHopClient(cur).poolType, privacy: cur.privacy || '',
         burnsOnFail: typeof cur.burnsOnFail === 'boolean' ? String(cur.burnsOnFail) : '',
         spendableOverride: cur.spendableOverride === true,
-        tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '', deprecatedVerified: cur.deprecatedVerified === true,
+        tpmLimit: cur.tpmLimit ?? '', dailyCap: cur.dailyCap ?? '', rpm: cur.rpm ?? '', tpm: cur.tpm ?? '', rpd: cur.rpd ?? '', maxTokens: cur.maxTokens ?? '', tools: cur.tools === false ? 'false' : '', timeoutMs: cur.timeoutMs ?? '', freeUntil: cur.freeUntil || '', deprecatedOn: cur.deprecatedOn || '', deprecatedVerified: cur.deprecatedVerified === true, deprecatedReason: cur.deprecatedReason || '',
         retryAsUnlimited: typeof cur.retryAsUnlimited === 'boolean' ? String(cur.retryAsUnlimited) : '',
         finishAfterDisconnect: typeof cur.finishAfterDisconnect === 'boolean' ? String(cur.finishAfterDisconnect) : '',
         basis: ['points', 'tokens', 'both'].includes(cur.basis) ? cur.basis : '',
@@ -4413,6 +4416,7 @@
       if (h.freeUntil) entry.freeUntil = h.freeUntil;
       if (h.deprecatedOn) entry.deprecatedOn = h.deprecatedOn;
       if (h.status === 'deprecated' && h.deprecatedVerified === true) entry.deprecatedVerified = true;
+      if (h.status === 'deprecated' && h.deprecatedReason && h.deprecatedReason.trim()) entry.deprecatedReason = h.deprecatedReason.trim();
       if (h.retryAsUnlimited === 'true') entry.retryAsUnlimited = true;
       else if (h.retryAsUnlimited === 'false') entry.retryAsUnlimited = false;
       if (['points', 'tokens', 'both'].includes(h.basis)) entry.basis = h.basis;
@@ -4797,7 +4801,8 @@
           <div class="field"><label title="How long one attempt may wait for the provider to start answering before it is cut. Stored as milliseconds.">Timeout (opt.)</label>${durGroup(`data-f="timeoutMs" data-idx="${i}"`, h.timeoutMs, defMs(h.provider, 'timeoutMs'))}<div style="font-size:10.5px;color:var(--text-faint);margin-top:3px;">Blank = the default for this provider${defMs(h.provider, 'timeoutMs') != null ? ` (${fmtDur(defMs(h.provider, 'timeoutMs'))})` : ''} — change it in Defaults.</div></div>
           <div class="field"><label>Free until (opt.)</label><input type="date" data-f="freeUntil" data-idx="${i}" value="${h.freeUntil}"></div>
           <div class="field"><label>Deprecated on (opt.)</label><input type="date" data-f="deprecatedOn" data-idx="${i}" value="${h.deprecatedOn}"></div>
-          ${h.status === 'deprecated' ? `<div class="field"><label class="check-label" style="margin-top:18px;" title="Only checked models are hidden from the list unless you explicitly search or filter for deprecated."><input type="checkbox" data-f="deprecatedVerified" data-idx="${i}" ${h.deprecatedVerified ? 'checked' : ''}> Verified deprecated (hide by default)</label></div>` : ''}
+          ${h.status === 'deprecated' ? `<div class="field"><label class="check-label" style="margin-top:18px;" title="Only checked models are hidden from the list unless you explicitly search or filter for deprecated."><input type="checkbox" data-f="deprecatedVerified" data-idx="${i}" ${h.deprecatedVerified ? 'checked' : ''}> Verified deprecated (hide by default)</label></div>
+          <div class="field" style="grid-column:1 / -1;"><label>Reason for deprecation (opt.)</label><input type="text" data-f="deprecatedReason" data-idx="${i}" list="dep-reason-presets-${i}" value="${escapeHtml(h.deprecatedReason || '')}" placeholder="e.g. Turned paid, Removed (HTTP 404), Replaced by…"><datalist id="dep-reason-presets-${i}"><option value="Removed by provider (HTTP 404 / gone)"><option value="Turned paid"><option value="No longer available to new users"><option value="Replaced by newer model"><option value="Terms / access gate"><option value="Permanently broken"></datalist></div>` : ''}
           <div class="field" style="grid-column:1 / -1;">
             <label>Retry-as-unlimited override (opt.)</label>
             <select data-f="retryAsUnlimited" data-idx="${i}">
@@ -4858,7 +4863,7 @@
           status: src.status || 'active', kind: src.kind || '', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
           burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
           tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
-          freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true,
+          freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true, deprecatedReason: src.deprecatedReason || '',
           retryAsUnlimited: typeof src.retryAsUnlimited === 'boolean' ? String(src.retryAsUnlimited) : '',
           finishAfterDisconnect: typeof src.finishAfterDisconnect === 'boolean' ? String(src.finishAfterDisconnect) : '',
           basis: ['points', 'tokens', 'both'].includes(src.basis) ? src.basis : '',

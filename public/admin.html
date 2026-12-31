@@ -446,6 +446,15 @@
   .model-tag.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 
   .chain { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+  .chain.chain-stack { flex-direction: column; align-items: stretch; margin-top: 8px; }
+  .chain.chain-stack .hop { width: 100%; max-width: none; padding: 10px 12px; gap: 6px; border-radius: 10px; background: var(--inset); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: stretch; }
+  .chain.chain-stack .hop-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .chain.chain-stack .hop-model { max-width: none; white-space: normal; word-break: break-word; font-weight: 600; font-size: 12.5px; }
+  .chain.chain-stack .hop-meta { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+  .chain.chain-stack .hop-meta .model-meta-row { grid-template-columns: 92px 1fr; gap: 8px; }
+  .chain.chain-stack .hop-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .chain.chain-stack .hop-head .test-hop-btn { margin-left: auto; }
+  .chain.chain-stack .chain-arrow { text-align: center; padding: 4px 0; font-size: 11px; color: var(--text-faint); letter-spacing: .04em; }
   .hop {
     font-family: var(--font-mono); font-size: 11.5px; background: var(--inset); border: 1px solid var(--border);
     border-radius: 7px; padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
@@ -2040,21 +2049,43 @@
       const limitsDiffer = (hw && hw.table) ? Object.entries(hw.table).some(([f, v]) => f === 'dailyCap' ? (hop.dailyCap ?? null) !== v : (hop[f] != null && hop[f] !== v)) : true;
       const warnBadge = (hw && limitsDiffer) ? `<span class="hop-warn-badge" data-kind="${escapeHtml(hw.kind)}" title="${escapeHtml(hw.detail)} (${hw.source === 'catalog' ? "from the provider's live list" : hw.source === 'request' ? 'seen in a real request' : 'from the saved table'}${hw.since ? ', since ' + escapeHtml(hw.since.slice(0, 10)) : ''})">⚠ ${escapeHtml((WARN_KIND[hw.kind] || [hw.kind])[0])}</span>` : '';
       const recent = i === mostRecentIdx ? ' hop-active-recent' : '';
-      const arrow = i > 0 ? '<span class="chain-arrow">→</span>' : '';
       if (compact) {   // single hop: the card already names the provider and the model, so only what is new (usage, warnings) is shown
         const bits = `${usageStr ? `<span class="hop-usage">${usageStr}</span>` : ''}${skipBadge}${warnBadge}${renderHopKeyBreakdown(hop)}`;
         return bits.trim() ? `<div class="hop hop-compact${recent}">${bits}</div>` : '';
       }
-      return `${arrow}<div class="hop${recent}" title="${escapeHtml(hop.model)}">
-        ${showOrder ? `<span class="hop-order">#${i + 1}</span>` : ''}
-        <span class="hop-provider">${providerModelBadge(hop.provider, hop.model)}<span>${escapeHtml(PROVIDER_LABELS[hop.provider] || hop.provider)}</span></span>
+      const arrow = i > 0 ? '<div class="chain-arrow">↓ fallback</div>' : '';
+      const hKind = inferKindClient(hop);
+      const hCls = classifyHopClient(hop);
+      const hTierText = hCls.realMoney ? 'REAL MONEY' : (hCls.poolType === 'practically-paid' && hCls.isProtected ? 'PRACTICALLY PAID' : hCls.tier.toUpperCase());
+      const hTierTitle = `Effective scarcity: ${hCls.tier}${hCls.binding ? ' · ' + hCls.binding : ''}${hCls.effectiveMaxPrompt ? ' · max prompt ~' + hCls.effectiveMaxPrompt.toLocaleString() : ''}`;
+      const hLim = limitsSummary(hop);
+      const hCtx = modelContextLine(hop);
+      const hAmd = hop.provider === 'amd' ? amdPriceLine(hop.model) : '';
+      const hOrPrice = hop.provider === 'openrouter' ? openrouterPriceLine(hop.model) : '';
+      const hMetaRows = [
+        hLim ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v"${hop.provider === 'openrouter' ? ' style="color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;"' : ''}>${escapeHtml(hLim)}</span></div>` : '',
+        hAmd ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(hAmd)}</span></div>` : '',
+        hCtx ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(hCtx)}</span></div>` : '',
+        renderCapsRow(hop),
+        hOrPrice ? `<div class="model-meta-row"><span class="model-meta-k">Price</span><span class="model-meta-v">${escapeHtml(hOrPrice)}</span></div>` : '',
+        hop.status === 'deprecated' && hop.deprecatedReason ? `<div class="model-meta-row"><span class="model-meta-k">Dep. reason</span><span class="model-meta-v" style="color:var(--broken);">${escapeHtml(hop.deprecatedReason)}</span></div>` : '',
+      ].filter(Boolean).join('');
+      return `${arrow}<div class="hop${recent}">
+        <div class="hop-head">
+          ${showOrder ? `<span class="hop-order">#${i + 1}</span>` : ''}
+          <span class="hop-provider">${providerModelBadge(hop.provider, hop.model)}<span>${escapeHtml(PROVIDER_LABELS[hop.provider] || hop.provider)}</span></span>
+          ${renderCapIcons(hop, hKind)}
+          <span class="badge ${hop.status || 'active'}">${hop.status || 'active'}${hop.status === 'deprecated' && hop.deprecatedVerified ? ' ✓' : ''}</span>
+          <span class="badge tier-${hCls.tier}" title="${escapeHtml(hTierTitle)}">${escapeHtml(hTierText)}</span>
+          ${hCls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies">may-train</span>` : ''}
+          ${hop.limitsEstimated ? `<span class="badge privacy-train" title="Unverified limits">??? est. limits</span>` : ''}
+          <button type="button" class="test-hop-btn" data-test="${escapeHtml(entryId)}" data-hop="${i}" title="Open this hop's settings with the test area ready">🧪 Test</button>
+        </div>
         <span class="hop-model copyable" data-copy="${escapeHtml(hop.model)}" title="Click to copy">${escapeHtml(hop.model)}</span>
-        <span class="hop-usage">${usageStr}</span>
-        ${hops.length > 1 ? `<button type="button" class="test-hop-btn" data-test="${escapeHtml(entryId)}" data-hop="${i}" title="Open this hop's settings with the test area ready">🧪 Test</button>` : ''}
-        ${skipBadge}${warnBadge}
+        ${hMetaRows ? `<div class="hop-meta model-meta">${hMetaRows}</div>` : ''}
+        <div class="hop-foot">${usageStr ? `<span class="hop-usage">${usageStr}</span>` : ''}${skipBadge}${warnBadge}</div>
         ${renderHopKeyBreakdown(hop)}
         ${renderHopCard(hop)}
-        ${showOrder && limitsSummary(hop) ? `<div class="hop-keys">limits: ${escapeHtml(limitsSummary(hop))}</div>` : ''}
       </div>`;
     }).join('');
   }
@@ -2177,8 +2208,13 @@
       });
 
       ['#filter-search', '#filter-provider', '#filter-sort', '#filter-limit', '#filter-family', '#filter-include', '#filter-exclude'].forEach(sel => {
-        $(sel).addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
-        $(sel).addEventListener('change', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
+        const el = $(sel);
+        el.addEventListener('input', () => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); });
+        el.addEventListener('change', (e) => { refreshFilterState(); renderProviders(currentModels, buildUsageIndex(lastUsageList)); if (el.tagName === 'SELECT') el.blur(); });
+      });
+      document.addEventListener('pointerdown', (e) => {
+        const a = document.activeElement;
+        if (a && a.tagName === 'SELECT' && a.closest('.models-toolbar') && a !== e.target) a.blur();
       });
 
       $('#active-filters').addEventListener('click', e => {
@@ -2570,17 +2606,18 @@
     const tierText = cls.realMoney ? 'REAL MONEY' : (cls.poolType === 'practically-paid' && cls.isProtected ? 'PRACTICALLY PAID' : cls.tier.toUpperCase());
     const tierTitle = `Effective scarcity: ${cls.tier}${cls.binding ? ' · ' + cls.binding : ''}${cls.effectiveMaxPrompt ? ' · max prompt ~' + cls.effectiveMaxPrompt.toLocaleString() : ''}`;
     const healthChip = hopHealthChip(entry);
+    const bundleStatus = aggregate ? (hops.some(h => (h.status || 'active') === 'active') ? 'active' : (entry.status || 'active')) : (entry.status || 'active');
     return `<div class="model-card" data-id="${escapeHtml(id)}">
       <div class="model-card-top">
         <span class="model-id copyable" data-copy="${escapeHtml(id)}" title="Click to copy">${escapeHtml(id)}</span>
-        ${renderCapIcons(entry, item.kind)}
-        <span class="badge ${entry.status || 'active'}"${entry.status === 'deprecated' && entry.deprecatedVerified ? ' title="Verified deprecated — hidden unless you explicitly search or filter for deprecated"' : ''}>${entry.status || 'active'}${entry.status === 'deprecated' && entry.deprecatedVerified ? ' ✓' : ''}</span>
-        ${item.kind && item.kind !== 'chat' ? `<span class="badge rate-limited" title="Model modality / task kind">${escapeHtml(MODEL_KIND_LABELS[item.kind] || item.kind)}</span>` : ''}
-        <span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>
-        ${cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
-        ${entry.limitsEstimated ? `<span class="badge privacy-train" title="Not listed in provider's rate-limit table — RPM/TPM/RPD are unverified (using safe conservative floor)">??? est. limits</span>` : ''}
-        ${healthChip}
-        ${entry.reasoningSchema ? `<span class="badge rate-limited">reasoning: ${escapeHtml(entry.reasoningSchema)}</span>` : ''}
+        ${aggregate ? '' : renderCapIcons(entry, item.kind)}
+        <span class="badge ${bundleStatus}"${!aggregate && entry.status === 'deprecated' && entry.deprecatedVerified ? ' title="Verified deprecated — hidden unless you explicitly search or filter for deprecated"' : ''}>${bundleStatus}${!aggregate && entry.status === 'deprecated' && entry.deprecatedVerified ? ' ✓' : ''}</span>
+        ${!aggregate && item.kind && item.kind !== 'chat' ? `<span class="badge rate-limited" title="Model modality / task kind">${escapeHtml(MODEL_KIND_LABELS[item.kind] || item.kind)}</span>` : ''}
+        ${aggregate ? '' : `<span class="badge tier-${cls.tier}" title="${escapeHtml(tierTitle)}">${escapeHtml(tierText)}</span>`}
+        ${!aggregate && cls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies — avoid sensitive RP">may-train</span>` : ''}
+        ${!aggregate && entry.limitsEstimated ? `<span class="badge privacy-train" title="Not listed in provider's rate-limit table — RPM/TPM/RPD are unverified (using safe conservative floor)">??? est. limits</span>` : ''}
+        ${aggregate ? '' : healthChip}
+        ${!aggregate && entry.reasoningSchema ? `<span class="badge rate-limited">reasoning: ${escapeHtml(entry.reasoningSchema)}</span>` : ''}
         ${entry.custom ? `<span class="badge rate-limited">🗂 custom bundle</span>` : ''}
         ${USER_MODE && currentMine[id] ? `<span class="badge rate-limited" title="You made this bundle; only you can use it">✎ yours</span>` : (Array.isArray(entry.private) && entry.private.length ? `<span class="badge rate-limited" title="Only these users (and the Admin) can see and call this model">🔒 private: ${escapeHtml(entry.private.join(', '))}</span>` : '')}
         <span class="card-actions">
@@ -2590,7 +2627,9 @@
           <button class="del-btn" data-del="${escapeHtml(id)}">Remove</button>
         </span>
       </div>
-      <div class="model-combo">${providerModelBadge(entry.provider, entry.model)}<span>${escapeHtml(PROVIDER_LABELS[entry.provider] || entry.provider)} • ${escapeHtml(entry.model || 'n/a')}</span></div>
+      ${aggregate
+        ? `<div class="model-combo"><span>⛓ ${hops.length}-hop fallback chain · group: ${escapeHtml(item.family)}</span></div>`
+        : `<div class="model-combo">${providerModelBadge(entry.provider, entry.model)}<span>${escapeHtml(PROVIDER_LABELS[entry.provider] || entry.provider)} • ${escapeHtml(entry.model || 'n/a')}</span></div>
       <div class="model-meta">
         <div class="model-meta-row"><span class="model-meta-k">Model slug</span><span class="model-meta-v">${escapeHtml(entry.model || 'n/a')}</span></div>
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
@@ -2603,11 +2642,11 @@
         <div class="model-meta-row"><span class="model-meta-k">Model group</span><span class="model-meta-v">${escapeHtml(item.family)}</span></div>
         ${fallbackCountRow}
         ${fallbackRow}
-      </div>
+      </div>`}
       ${notesLine}
       <div class="model-tags">${tags}</div>
       ${(() => { const vb = variantBase(id, entry, hops); return vb ? `<div class="variant-line">↳ variant of <span class="copyable" data-copy="${escapeHtml(vb)}" title="Click to copy">${escapeHtml(vb)}</span> — same model, different settings</div>` : ''; })()}
-      <div class="chain">${renderChain(entry, lastRenderUsageIndex, aggregate, id, !aggregate)}</div>
+      <div class="chain${aggregate ? ' chain-stack' : ''}">${renderChain(entry, lastRenderUsageIndex, aggregate, id, !aggregate)}</div>
     </div>`;
   }
 

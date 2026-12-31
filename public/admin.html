@@ -1718,10 +1718,11 @@
     } else if (hop.provider === 'openrouter') {
       const p = (lastKeyPools || []).find(x => x.id === 'openrouter');
       if (p && p.keys && p.keys.length) {
-        const cur = p.keys[p.active] || p.keys[0];
-        bits.push(`${cur.used} / ${cur.cap} (${cur.envName}) · ${p.keys.length} keys (${p.keys.length * cur.cap}/day total)`);
+        const totalUsed = p.keys.reduce((s, k) => s + (Number(k.used) || 0), 0);
+        const totalCap = p.keys.length * (Number(p.cap) || 50);
+        bits.push(`${totalUsed} / ${totalCap} · key ${p.active + 1}/${p.keys.length}`);
       }
-      if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens`);
+      if (hop.tpmLimit) bits.push(`max req ~${n(hop.tpmLimit)}`);
     } else if (hop.tpmLimit) {
       bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
     }
@@ -1741,11 +1742,16 @@
   function renderKeyPool(poolId, kindNote) {
     const p = lastKeyPools.find(x => x.id === poolId);
     if (!p || !p.keys.length) return '';
-    const cur = p.keys[p.active] || p.keys[0];
+    const isOr = poolId === 'openrouter';
+    const shortName = (k, i) => isOr ? `key ${i + 1}/${p.keys.length}` : k.envName;
     const rows = p.keys.map((k, i) => {
       const pct = Math.min(100, Math.round((k.used / k.cap) * 100));
-      return `<div class="kp-row${i === p.active ? ' kp-on' : ''}"><span class="kp-name">${escapeHtml(k.envName)}</span><span class="gm-bar"><i style="width:${pct}%"></i></span><span class="gm-v"><b>${k.used}</b> / ${k.cap}</span>${i === p.active ? '<span class="kp-now">in use</span>' : `<button type="button" class="btn-secondary kp-pick" data-pin-pool="${escapeHtml(p.id)}" data-pin-idx="${i}">use this key</button>`}</div>`;
+      return `<div class="kp-row${i === p.active ? ' kp-on' : ''}"><span class="kp-name" title="${escapeHtml(k.envName)}">${escapeHtml(shortName(k, i))}</span><span class="gm-bar"><i style="width:${pct}%"></i></span><span class="gm-v"><b>${k.used}</b> / ${k.cap}</span>${i === p.active ? '<span class="kp-now">in use</span>' : `<button type="button" class="btn-secondary kp-pick" data-pin-pool="${escapeHtml(p.id)}" data-pin-idx="${i}">use</button>`}</div>`;
     }).join('');
+    if (isOr) {
+      return `<details class="hop-keys kp" data-kp="${escapeHtml(p.id)}"${openKeyPools.has(p.id) ? ' open' : ''}><summary style="font-size:11px;color:var(--text-faint);">switch key</summary>${rows}</details>`;
+    }
+    const cur = p.keys[p.active] || p.keys[0];
     return `<details class="hop-keys kp" data-kp="${escapeHtml(p.id)}"${openKeyPools.has(p.id) ? ' open' : ''}><summary><span class="gm-v"><b>${cur.used}</b> / ${cur.cap}</span> <span class="kp-key">${escapeHtml(cur.envName)}</span> <span class="kp-kind">${escapeHtml(kindNote)}</span></summary>${rows}</details>`;
   }
   function renderHopKeyBreakdown(hop) {
@@ -2251,7 +2257,7 @@
       <div class="model-meta">
         <div class="model-meta-row"><span class="model-meta-k">Model slug</span><span class="model-meta-v">${escapeHtml(entry.model || 'n/a')}</span></div>
         <div class="model-meta-row"><span class="model-meta-k">Provider</span><span class="model-meta-v">${escapeHtml(entry.provider || 'n/a')}</span></div>
-        ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v">${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
+        ${limitsSummary(entry) ? `<div class="model-meta-row"><span class="model-meta-k">Limits</span><span class="model-meta-v"${entry.provider === 'openrouter' ? ' style="color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;"' : ''}>${escapeHtml(limitsSummary(entry))}</span></div>` : ''}
         ${entry.provider === 'amd' && amdPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Point value</span><span class="model-meta-v">${escapeHtml(amdPriceLine(entry.model))}</span></div>` : ''}
         ${entry.provider === 'openrouter' && openrouterContextLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Context</span><span class="model-meta-v">${escapeHtml(openrouterContextLine(entry.model))}</span></div>` : ''}
         ${entry.provider === 'openrouter' && openrouterPriceLine(entry.model) ? `<div class="model-meta-row"><span class="model-meta-k">Price</span><span class="model-meta-v">${escapeHtml(openrouterPriceLine(entry.model))}</span></div>` : ''}

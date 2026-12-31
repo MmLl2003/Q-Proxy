@@ -310,6 +310,63 @@ const cleanEnvKey = (v) => { if (v == null) return v; const t = String(v).trim()
 const GROQ_API_KEY      = cleanEnvKey(process.env.GROQ_API_KEY);     // the name Groq's own docs use
 // AMD Radeon API (developer.amd.com.cn). AMD's own docs call the key RADEON_API_KEY; AMD_API_KEY (the name Mastra uses) works too.
 const AMD_API_KEY       = process.env.RADEON_API_KEY || process.env.AMD_API_KEY;
+const AMD_KEY_ENV_NAME  = process.env.RADEON_API_KEY ? 'RADEON_API_KEY' : (process.env.AMD_API_KEY ? 'AMD_API_KEY' : 'RADEON_API_KEY');
+const AMD_RESET_UTC_HOUR = 16; // 00:00 Beijing time (UTC+8)
+const AMD_DAILY_BASE_CAP = Number(process.env.AMD_DAILY_BASE_CAP ?? 1);
+const AMD_BASE_RPM       = 4;  // Dec 21, 2026 adjustment: 20 -> 4 RPM on Base tier
+// Generic per-key token-weighted daily credit/point pool (reusable for AMD now, LiteRouter premium later).
+const creditPoolState = {}; // { "amd|RADEON_API_KEY": { day, used, cap, inputTokens, outputTokens, cachedTokens, requests } }
+const amdModelPricing = {   // fallback per-token prices in pts (refreshed live from GET /radeon/api/v1/models)
+  'GLM-5.3-Flash':     { prompt: 0.14e-6, completion: 0.28e-6, cacheRead: 0.0028e-6 },
+  'DeepSeek-V4.1-Flash': { prompt: 0.28e-6, completion: 0.56e-6, cacheRead: 0.0056e-6 },
+};
+function creditPoolUsage(provider, keyEnv, resetUtcHour, cap) {
+  const today = dayKeyAtUtcHourOffset(resetUtcHour);
+  const k = `${provider}|${keyEnv}`;
+  if (!creditPoolState[k] || creditPoolState[k].day !== today) {
+    creditPoolState[k] = { day: today, used: 0, cap, inputTokens: 0, outputTokens: 0, cachedTokens: 0, requests: 0 };
+  }
+  creditPoolState[k].cap = cap;
+  return creditPoolState[k];
+}
+function recordAmdPoints(model, inputTokens, outputTokens, cachedTokens = 0, keyEnv = AMD_KEY_ENV_NAME) {
+  const price = amdModelPricing[model] || amdModelPricing[String(model || '').replace(/-\d{4}$/, '')] || { prompt: 0, completion: 0, cacheRead: 0 };
+  const inTok = Math.max(0, Number(inputTokens) || 0);
+  const outTok = Math.max(0, Number(outputTokens) || 0);
+  const cTok = Math.max(0, Math.min(inTok, Number(cachedTokens) || 0));
+  const billIn = inTok - cTok;
+  const cost = (billIn * (price.prompt || 0)) + (outTok * (price.completion || 0)) + (cTok * (price.cacheRead || 0));
+  const slot = creditPoolUsage('amd', keyEnv, AMD_RESET_UTC_HOUR, AMD_DAILY_BASE_CAP);
+  slot.used = +(slot.used + cost).toFixed(6);
+  slot.inputTokens += inTok;
+  slot.outputTokens += outTok;
+  slot.cachedTokens += cTok;
+  slot.requests += 1;
+  markUsageStateDirty();
+  return cost;
+}
+function amdPointsSnapshot() {
+  if (!AMD_API_KEY) return [];
+  const slot = creditPoolUsage('amd', AMD_KEY_ENV_NAME, AMD_RESET_UTC_HOUR, AMD_DAILY_BASE_CAP);
+  return [{ envName: AMD_KEY_ENV_NAME, used: +slot.used.toFixed(4), cap: slot.cap, inputTokens: slot.inputTokens, outputTokens: slot.outputTokens, cachedTokens: slot.cachedTokens, requests: slot.requests, resetUtcHour: AMD_RESET_UTC_HOUR }];
+}
+async function refreshAmdPricing() {
+  if (!AMD_API_KEY) return;
+  try {
+    const r = await axios.get('https://developer.amd.com.cn/radeon/api/v1/models', { headers: { Authorization: `Bearer ${AMD_API_KEY}` }, timeout: 15000 });
+    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+    let loaded = 0;
+    for (const row of rows) {
+      const p = row?.pricing;
+      if (!row?.id || !p) continue;
+      const pr = Number(p.prompt) || 0, co = Number(p.completion) || 0, ca = Number(p.input_cache_read) || 0;
+      if (pr > 0 || co > 0) { amdModelPricing[row.id] = { prompt: pr, completion: co, cacheRead: ca }; loaded++; }
+    }
+    if (loaded) log('INFO', `[amd] loaded live token pricing for ${loaded} model(s)`);
+  } catch (e) {
+    log('WARN', `[amd] could not refresh /models pricing (using fallback prices): ${e.message}`);
+  }
+}
 // CrowLLM (crowllm.com): one OpenAI-compatible endpoint, one key (https://crowllm.com/keys, Discord sign-in, no card).
 // Base https://crowllm.com/v1 and GET /v1/models (no auth) are from CrowLLM's own integration PRs, not from a docs page I could read.
 const CROWLLM_API_KEY   = process.env.CROWLLM_API_KEY;
@@ -1362,6 +1419,7 @@ async function saveUsageStateNow(commitMessage) {
     hopWarnings,
     catalogCheckedAt,
     providerUsage,
+    creditPoolState,
   };
   const json = JSON.stringify(snapshot, null, 2);
   writeFileAtomic(USAGE_STATE_PATH, json);
@@ -1400,6 +1458,7 @@ function hydrateUsageStateFromDisk() {
     saved.literouterPremiumKeyState.forEach((s, i) => { if (s) literouterPremiumKeyState[i] = s; });
   }
   if (saved.literouterFreeModelCursor) Object.assign(literouterFreeModelCursor, saved.literouterFreeModelCursor);
+  if (saved.creditPoolState && typeof saved.creditPoolState === 'object') Object.assign(creditPoolState, saved.creditPoolState);
   if (typeof saved.literouterLastResetDay === 'string') literouterLastResetDay = saved.literouterLastResetDay;
   if (typeof saved.literouterRotationIndex === 'number') literouterRotationIndex = saved.literouterRotationIndex;
   // "Most used": per-model request counts survive restarts (Render restarts the service whenever it sleeps or redeploys).
@@ -2632,7 +2691,7 @@ function hugeLimitsOnly(pc) {
 const rpmWindows = new Map();   // provider -> ascending request timestamps
 function rpmLimitFor(pc) {
   if (pc.provider === 'google') return 0;
-  const r = Number(pc.rpm) || providerDefault(pc.provider, 'rpm') || 0;
+  const r = Number(pc.rpm) || providerDefault(pc.provider, 'rpm') || (pc.provider === 'amd' ? AMD_BASE_RPM : 0) || 0;
   return r > 0 && r < bigRpm() ? r : 0;
 }
 function rpmWaitMs(pc) {
@@ -3927,6 +3986,11 @@ app.post('/v1/chat/completions', async (req, res) => {
         if (contentLog) contentLog.close(`${contentDelivered} chars ≈ ${Math.round(contentDelivered / 4)} tokens${note}`);
 
         const totalChars = reasoningChars + contentDelivered;
+        if (usedProvider === 'amd') {
+          const inEst = estimateInputTokens(nimRequest);
+          const outEst = Math.round(totalChars / 4);
+          recordAmdPoints(usedModel, inEst, outEst, 0);
+        }
         // Two clocks: streaming time (from when the provider started sending)
         // and time since the request arrived (which also includes any wait).
         const waitPart = firstOutputAt ? ` | first output after ${shortDuration(firstOutputAt - reqStartedAt)} | ${humanDuration(Date.now() - reqStartedAt)} since request` : '';
@@ -4007,6 +4071,13 @@ app.post('/v1/chat/completions', async (req, res) => {
       logStitchedText('REPLY', `[${userName}] reply`, content, rid, userName);
 
       if (google && Number.isFinite(response.data?.usage?.prompt_tokens)) reconcileGoogleTokens(google.hop.model, google.keyIndex, google.hop, google.est, response.data.usage.prompt_tokens, google.at);
+      if (usedProvider === 'amd') {
+        const u = response.data?.usage || {};
+        const inTok = Number.isFinite(u.prompt_tokens) ? u.prompt_tokens : estimateInputTokens(nimRequest);
+        const outTok = Number.isFinite(u.completion_tokens) ? u.completion_tokens : 0;
+        const cTok = Number.isFinite(u.prompt_tokens_details?.cached_tokens) ? u.prompt_tokens_details.cached_tokens : 0;
+        recordAmdPoints(usedModel, inTok, outTok, cTok);
+      }
       const openaiResponse = {
         id: `chatcmpl-${Date.now()}`,
         object: 'chat.completion',
@@ -4440,6 +4511,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     googleUsage: googleUsageSnapshot(),
     googleUseLog: googleUseLog.slice(-50).reverse(),
     googleCalibration: Object.fromEntries(Object.entries(googleCalibration).map(([m, c]) => [m, { requests: c.n, estimated: c.est, actual: c.actual, ratio: c.est ? +(c.actual / c.est).toFixed(3) : null }])),
+    amdPointsPool: amdPointsSnapshot(),
     providerResets: providerResetInfo()
   });
 });
@@ -6427,6 +6499,7 @@ async function bootstrapConfigAndStart() {
     // stamp in Render's console is UTC; the Admin panel shows your local time.
     log('INFO', `Server clock: ${new Date().toISOString()} | TZ env: ${process.env.TZ || '(unset → UTC)'} | zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone} — all log stamps are UTC`);
     log('INFO', `OpenRouter keys loaded: ${OPENROUTER_KEYS.length}`);
+    refreshAmdPricing().catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);
     log('INFO', `GitHub sync: ${GITHUB_SYNC_ENABLED ? `enabled (${GITHUB_REPO}@${GITHUB_BRANCH}${GITHUB_USAGE_BRANCH !== GITHUB_BRANCH ? `, usage@${GITHUB_USAGE_BRANCH}` : ''})` : (DATA_DIR_PERSISTENT ? `disabled — state is on the persistent disk (${DATA_DIR})` : 'disabled — admin edits will NOT survive a restart')}`);

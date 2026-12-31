@@ -2474,6 +2474,19 @@
       <div class="usage-row"><span class="k">Premium pool</span><span class="v">${premiumPool.length ? `shared across ${premiumPool.length} key(s)` : '—'}</span></div>
       <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">Per-key numbers are on each model's own card, in Models by provider ↑</span></div>
     </div>`);
+    const amdPool = usage.amdPointsPool || [];
+    if (amdPool.length) {
+      const rows = amdPool.map(k => {
+        const pct = Math.min(100, (Number(k.used) / Math.max(0.0001, Number(k.cap))) * 100);
+        return `<div class="usage-row"><span class="k">${escapeHtml(k.envName)}</span><span class="v"><b>${Number(k.used).toFixed(4)}</b> / ${Number(k.cap).toFixed(2)} pt</span></div>
+        <div class="usage-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">${Number(k.requests || 0)} req · ${Number(k.inputTokens || 0).toLocaleString()} in · ${Number(k.outputTokens || 0).toLocaleString()} out${k.cachedTokens ? ` · ${Number(k.cachedTokens).toLocaleString()} cached` : ''}</span></div>`;
+      }).join('');
+      cards.push(`<div class="usage-card"><h3>AMD Token Factory</h3>
+        <div class="usage-row"><span class="k">Base RPM / Reset</span><span class="v">4 RPM · 16:00 UTC</span></div>
+        ${rows}
+      </div>`);
+    }
     $('#usage-grid').innerHTML = cards.join('');
 
     const tbody = $('#usage-table tbody');

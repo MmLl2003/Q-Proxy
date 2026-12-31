@@ -2480,8 +2480,9 @@
   function logSecState(k) { return logCollapsed.has(k) ? 'collapsed' : (logRecentSec.has(k) || logOpenFull.has(k)) ? 'open' : 'peek'; }
   function logSecToggle(k) {
     const st = logSecState(k);
-    if (st === 'peek' || st === 'open') { logCollapsed.add(k); logOpenFull.delete(k); }
-    else { logCollapsed.delete(k); logOpenFull.add(k); }
+    if (st === 'peek') { logCollapsed.add(k); logOpenFull.delete(k); }
+    else if (st === 'collapsed') { logCollapsed.delete(k); logOpenFull.add(k); }
+    else { logOpenFull.delete(k); if (logRecentSec.has(k)) logCollapsed.add(k); }
   }
   let lastLogRes = null;
   let currentLogRid = '';

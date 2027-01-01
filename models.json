@@ -1239,5 +1239,45 @@
       "reasoning": false
     },
     "notes": "Verified free live 2027-01-01 (HTTP 200, 447ms, unmoderated RP)."
+  },
+  "glm-5.3": {
+    "custom": true,
+    "model": "z-ai/glm-5.3:free",
+    "provider": "openrouter",
+    "status": "active",
+    "poolType": "renewable",
+    "notes": "Full GLM-5.3 / GLM-5.3-Flash multi-provider bundle (openrouter -> amd -> literouter -> literouter cheap -> crowllm -> nvidia unlimited). Reset-bump promotes expiring daily pools before reset.",
+    "fallback": {
+      "model": "GLM-5.3-Flash",
+      "provider": "amd",
+      "status": "active",
+      "rpm": 4,
+      "poolType": "renewable",
+      "fallback": {
+        "model": "glm-5.3-flash:free",
+        "provider": "literouter",
+        "status": "active",
+        "poolType": "renewable",
+        "fallback": {
+          "model": "glm-5.3-flash-cheap:free",
+          "provider": "literouter",
+          "status": "active",
+          "poolType": "renewable",
+          "fallback": {
+            "model": "glm-5.3-flash:free",
+            "provider": "crowllm",
+            "status": "active",
+            "poolType": "renewable",
+            "fallback": {
+              "model": "z-ai/glm-5.3-flash",
+              "provider": "nvidia",
+              "status": "active",
+              "poolType": "unlimited",
+              "limitType": "unlimited"
+            }
+          }
+        }
+      }
+    }
   }
 }

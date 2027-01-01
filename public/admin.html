@@ -1961,24 +1961,31 @@
       const bals = Object.values(lastLiterouterBalance || {});
       const b0 = bals[0] || null;
       const pm = b0 && Array.isArray(b0.freePerModel) ? b0.freePerModel.find(x => x.model === hop.model) : null;
+      const roll = (b0 && (b0.freeHourly || b0.freeFourHour))
+        ? `all free: ${[b0.freeHourly ? `${n(b0.freeHourly.used)}/${n(b0.freeHourly.limit)} hr` : '', b0.freeFourHour ? `${n(b0.freeFourHour.used)}/${n(b0.freeFourHour.limit)} 4h` : ''].filter(Boolean).join(', ')}`
+        : '';
       if (live) {
-        if (live.credits > 0) bits.push(`${n(live.credits)} credits/req${live.plan ? ` (${live.plan})` : ''}`);
-        else if (pm) bits.push(`${n(pm.used)} / ${n(pm.limit)}/day`);
-        else if (live.limit != null) bits.push(`cap ${n(live.limit)}/day`);
-        else if (hop.dailyCap != null && hop.dailyCap !== '') {
-          const lp = (lastKeyPools || []).find(x => x.id === 'literouter-model:' + hop.model);
-          const used = lp && lp.keys && lp.keys[0] ? Number(lp.keys[0].used) || 0 : 0;
-          bits.push(`${n(used)} / ${n(hop.dailyCap)}/day (manual cap)`);
-        } else if (live.free) bits.push('free');
-        if (live.free && b0?.freeHourly) bits.push(`${n(b0.freeHourly.used)}/${n(b0.freeHourly.limit)} hr`);
-        if (live.free && b0?.freeFourHour) bits.push(`${n(b0.freeFourHour.used)}/${n(b0.freeFourHour.limit)} 4hr`);
-        if (hop.dailyCap != null && hop.dailyCap !== '' && live.limit != null && live.limit !== Number(hop.dailyCap)) bits.push(`manual cap: ${n(hop.dailyCap)}/day`);
+        if (live.credits > 0) {
+          bits.push(`${n(live.credits)} cr/req${live.plan ? ` (${live.plan})` : ''}`);
+          if (b0?.daily) bits.push(`pool: ${n(b0.daily.used)} / ${n(b0.daily.limit)} day`);
+        } else {
+          if (pm) bits.push(`${n(pm.used)} / ${n(pm.limit)}`);
+          else if (live.limit != null) bits.push(`0 / ${n(live.limit)}`);
+          else if (hop.dailyCap != null && hop.dailyCap !== '') {
+            const lp = (lastKeyPools || []).find(x => x.id === 'literouter-model:' + hop.model);
+            const used = lp && lp.keys && lp.keys[0] ? Number(lp.keys[0].used) || 0 : 0;
+            bits.push(`${n(used)} / ${n(hop.dailyCap)} (manual)`);
+          }
+          if (live.free && roll) bits.push(roll);
+          else if (live.free && !bits.length) bits.push('free');
+          if (hop.dailyCap != null && hop.dailyCap !== '' && live.limit != null && live.limit !== Number(hop.dailyCap)) bits.push(`manual: ${n(hop.dailyCap)}`);
+        }
       } else {
-        if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool per key (manual)');
+        if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool (manual)');
         else if (hop.dailyCap != null && hop.dailyCap !== '') {
           const lp = (lastKeyPools || []).find(x => x.id === 'literouter-model:' + hop.model);
           const used = lp && lp.keys && lp.keys[0] ? Number(lp.keys[0].used) || 0 : 0;
-          bits.push(`${n(used)} / ${n(hop.dailyCap)}/day (manual)`);
+          bits.push(`${n(used)} / ${n(hop.dailyCap)} (manual)`);
         } else bits.push('not in live /models (manual)');
       }
     } else if (hop.provider === 'google' && (hop.rpm || hop.tpm || hop.rpd)) {

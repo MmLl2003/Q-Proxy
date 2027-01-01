@@ -774,6 +774,18 @@ function literouterPremiumUsage(keyIndex) {
 // to the next hop, same as a tpm-budget skip). "premium" tier draws from
 // the shared 50/day-per-key pool; otherwise it's the free tier's own
 // per-(key,model) dailyCap.
+function literouterFreeLiveBlocked(idx, model) {
+  const envName = LITEROUTER_KEY_NAMES[idx] || `LITEROUTER_KEY_${idx + 1}`;
+  const b = literouterLiveBalance[envName];
+  if (!b) return false;
+  if (b.freeHourly && b.freeHourly.limit > 0 && b.freeHourly.remaining <= 0) return true;
+  if (b.freeFourHour && b.freeFourHour.limit > 0 && b.freeFourHour.remaining <= 0) return true;
+  if (Array.isArray(b.freePerModel)) {
+    const pm = b.freePerModel.find(x => x.model === model);
+    if (pm && pm.limit > 0 && pm.remaining <= 0) return true;
+  }
+  return false;
+}
 function pickLiterouterKey(model, dailyCap, isPremium, excludeIndices) {
   if (!LITEROUTER_KEYS.length) return null;
   maybeResetLiterouterCursors();
@@ -799,17 +811,17 @@ function pickLiterouterKey(model, dailyCap, isPremium, excludeIndices) {
     for (let i = 0; i < LITEROUTER_KEYS.length; i++) {
       const idx = (literouterRotationIndex + i) % LITEROUTER_KEYS.length;
       if (excludeIndices && excludeIndices.has(idx)) continue;
+      if (literouterFreeLiveBlocked(idx, model)) continue;
       literouterRotationIndex = idx + 1;
       return { key: LITEROUTER_KEYS[idx], keyIndex: idx };
     }
-    const idx = literouterRotationIndex % LITEROUTER_KEYS.length;
-    literouterRotationIndex++;
-    return { key: LITEROUTER_KEYS[idx], keyIndex: idx };
+    return null;
   }
   const startIdx = literouterFreeModelCursor[model] || 0;
   for (let i = 0; i < LITEROUTER_KEYS.length; i++) {
     const idx = (startIdx + i) % LITEROUTER_KEYS.length;
     if (excludeIndices && excludeIndices.has(idx)) continue;
+    if (literouterFreeLiveBlocked(idx, model)) continue;
     const usage = literouterUsage(idx, model);
     if (usage.count < dailyCap) {
       usage.count++;

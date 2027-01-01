@@ -4,5 +4,16 @@
       "timeoutMs": 1200000
     }
   },
-  "global": {}
+  "global": {
+    "resetBump": {
+      "enabled": true,
+      "tzOffsetMinutes": 60,
+      "sleepStartHour": 1,
+      "sleepEndHour": 8,
+      "fallbackWindowMinutes": 60,
+      "earlyWindowMinutes": 180,
+      "fullBarThreshold": 0.75,
+      "rpmDrainMultiplier": 2.5
+    }
+  }
 }

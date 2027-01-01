@@ -1639,6 +1639,16 @@ function cleanDefaults(raw) {
     if (Object.keys(t).length) out.providers[prov] = t;
   }
   take(out.global, src.global, DEFAULT_GLOBAL_FIELDS, 'global');
+  if (src.global && src.global.resetBump && typeof src.global.resetBump === 'object') {
+    const rb = src.global.resetBump, crb = {};
+    if (typeof rb.enabled === 'boolean') crb.enabled = rb.enabled;
+    for (const [k, min, max] of [['tzOffsetMinutes', -720, 840], ['sleepStartHour', 0, 23], ['sleepEndHour', 0, 23], ['fallbackWindowMinutes', 1, 1440], ['earlyWindowMinutes', 1, 1440]]) {
+      const n = Number(rb[k]); if (Number.isFinite(n) && n >= min && n <= max) crb[k] = Math.round(n);
+    }
+    const ft = Number(rb.fullBarThreshold); if (Number.isFinite(ft) && ft > 0 && ft <= 1) crb.fullBarThreshold = ft;
+    const dm = Number(rb.rpmDrainMultiplier); if (Number.isFinite(dm) && dm >= 0.5 && dm <= 20) crb.rpmDrainMultiplier = dm;
+    if (Object.keys(crb).length) out.global.resetBump = crb;
+  }
   return { value: out, problems };
 }
 let USER_DEFAULTS = { providers: {}, global: {} };
@@ -2288,6 +2298,122 @@ function providerResetInfo() {
     google: { resetsAt: nextGoogleResetAt().toISOString(), boundary: 'midnight Pacific Time (RPD only; RPM/TPM reset every minute)', timezone: 'America/Los_Angeles' },
     amd: { resetsAt: nextUtcHourResetAt(AMD_RESET_UTC_HOUR).toISOString(), boundary: '00:00 Beijing time (UTC+8)', resetUtcHour: AMD_RESET_UTC_HOUR }
   };
+}
+
+// Reset-window + sleep-buff hop promotion:
+// Any daily-capped renewable hop whose effective reset (after clamping local 01:00–08:00 resets
+// down to 01:00 bedtime) is too close to physically drain its remaining quota — or within the
+// early window when >=75% full — gets bumped ahead of non-expiring hops in multi-hop chains.
+function effectiveResetAtForProvider(provider, now, cfg) {
+  let raw = null;
+  if (provider === 'openrouter') raw = nextOpenRouterResetAt();
+  else if (provider === 'literouter') raw = nextLiterouterResetAt();
+  else if (provider === 'google') raw = nextGoogleResetAt();
+  else if (provider === 'amd') raw = nextUtcHourResetAt(AMD_RESET_UTC_HOUR);
+  if (!raw) return null;
+  const tzMs = (Number.isFinite(cfg.tzOffsetMinutes) ? cfg.tzOffsetMinutes : 60) * 60000;
+  const sleepStart = Number.isFinite(cfg.sleepStartHour) ? cfg.sleepStartHour : 1;
+  const sleepEnd = Number.isFinite(cfg.sleepEndHour) ? cfg.sleepEndHour : 8;
+  const localMs = raw.getTime() + tzMs;
+  const ld = new Date(localMs);
+  const h = ld.getUTCHours();
+  if (h >= sleepStart && h < sleepEnd) {
+    ld.setUTCHours(sleepStart, 0, 0, 0);
+    return new Date(ld.getTime() - tzMs);
+  }
+  return raw;
+}
+
+function hopDailyQuotaStats(hop) {
+  if (!hop || !hop.provider) return null;
+  if (hop.poolType === 'unlimited' || hop.poolType === 'paid' || hop.limitType === 'unlimited') return null;
+  const p = hop.provider;
+  if (p === 'openrouter') {
+    const keys = OPENROUTER_KEYS.length || 1;
+    const perKey = typeof OPENROUTER_FREE_PER_KEY_DAY === 'number' ? OPENROUTER_FREE_PER_KEY_DAY : 50;
+    const cap = keys * perKey;
+    const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
+    let used = 0;
+    for (let i = 0; i < keys; i++) {
+      const live = openrouterKeyLive[i];
+      if (live && Number.isFinite(live.used)) used += live.used;
+      else if (openrouterKeyState[i] && openrouterKeyState[i].day === today) used += (openrouterKeyState[i].count || 0);
+    }
+    return { remaining: Math.max(0, cap - used), cap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) : null };
+  }
+  if (p === 'google') {
+    const cap = Number(hop.rpd) > 0 ? Number(hop.rpd) : 0;
+    if (!cap) return null;
+    const today = pacificDayKey();
+    const keys = GOOGLE_KEYS.length || 1;
+    const gModel = normalizeGoogleModelId(hop.model);
+    let used = 0;
+    for (let i = 0; i < keys; i++) {
+      const st = googleUsageWindows[`${gModel}|${i}`];
+      if (st && st.rpdDay === today) used += (st.rpdCount || 0);
+    }
+    const totalCap = cap * keys;
+    return { remaining: Math.max(0, totalCap - used), cap: totalCap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) * keys : null };
+  }
+  if (p === 'literouter') {
+    const lr = literouterLiveMeta && literouterLiveMeta[hop.model];
+    const cap = (lr && Number(lr.limit) > 0) ? Number(lr.limit) : (Number(hop.dailyCap) > 0 ? Number(hop.dailyCap) : 0);
+    if (!cap) return null;
+    const keys = LITEROUTER_KEYS.length || 1;
+    const today = dayKeyAtUtcHourOffset(LITEROUTER_RESET_UTC_HOUR);
+    let used = 0;
+    for (let i = 0; i < keys; i++) {
+      const st = literouterKeyState[`${i}|${hop.model}`];
+      if (st && st.day === today) used += (st.count || 0);
+    }
+    const totalCap = cap * keys;
+    return { remaining: Math.max(0, totalCap - used), cap: totalCap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) * keys : null };
+  }
+  if (p === 'amd' && Number(hop.dailyCap) > 0) {
+    return { remaining: Number(hop.dailyCap), cap: Number(hop.dailyCap), rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) : 4 };
+  }
+  return null;
+}
+
+function applyResetBump(providers, log) {
+  if (!Array.isArray(providers) || providers.length <= 1) return providers;
+  const cfg = (USER_DEFAULTS && USER_DEFAULTS.global && USER_DEFAULTS.global.resetBump) || {};
+  if (cfg.enabled === false) return providers;
+  const now = new Date();
+  const fallbackMin = Number.isFinite(cfg.fallbackWindowMinutes) ? cfg.fallbackWindowMinutes : 60;
+  const earlyMin = Number.isFinite(cfg.earlyWindowMinutes) ? cfg.earlyWindowMinutes : 180;
+  const fullThresh = Number.isFinite(cfg.fullBarThreshold) ? cfg.fullBarThreshold : 0.75;
+  const drainMult = Number.isFinite(cfg.rpmDrainMultiplier) ? cfg.rpmDrainMultiplier : 2.5;
+
+  const promoted = [];
+  const normal = [];
+  providers.forEach((hop, idx) => {
+    if (hop.status && hop.status !== 'active') { normal.push({ hop, idx }); return; }
+    const eff = effectiveResetAtForProvider(hop.provider, now, cfg);
+    const q = eff ? hopDailyQuotaStats(hop) : null;
+    if (!eff || !q || q.remaining <= 0 || q.cap <= 0) { normal.push({ hop, idx }); return; }
+    const msLeft = eff.getTime() - now.getTime();
+    const minLeft = msLeft / 60000;
+    const remFrac = q.remaining / q.cap;
+    const drainMin = (q.rpm && q.rpm > 0) ? (q.remaining / q.rpm) * drainMult : null;
+    let windowMin = fallbackMin;
+    if (remFrac >= fullThresh) windowMin = Math.max(windowMin, earlyMin);
+    if (drainMin != null) windowMin = Math.max(windowMin, drainMin);
+    if (minLeft <= windowMin) {
+      promoted.push({ hop, idx, minLeft, remFrac, q, drainMin });
+    } else {
+      normal.push({ hop, idx });
+    }
+  });
+  if (!promoted.length) return providers;
+  promoted.sort((a, b) => (a.minLeft - b.minLeft) || (b.remFrac - a.remFrac) || (a.idx - b.idx));
+  const out = [...promoted.map(p => p.hop), ...normal.map(n => n.hop)];
+  if (promoted[0].idx !== 0 && typeof log === 'function') {
+    const p = promoted[0];
+    const drainNote = p.drainMin != null ? `, ~${Math.round(p.drainMin)}m to drain at ${p.q.rpm} RPM` : '';
+    log('INFO', `[reset-bump] promoting ${hopLabel(p.hop)} (effective reset in ${Math.max(0, Math.round(p.minLeft))}m, ${p.q.remaining}/${p.q.cap} left${drainNote})`);
+  }
+  return out;
 }
 
 // Per-model, per-key rpm/tpm/rpd usage for any Google hop that actually
@@ -3264,6 +3390,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
   let providers;
   try {
     providers = resolveModelChain(modelId, opts.mapping || MODEL_MAPPING);   // opts.mapping: the public models plus this user's own bundle
+    providers = applyResetBump(providers, log);
   } catch (e) {
     const err = new Error(`Could not resolve model "${modelId}": ${e.message}`);
     err.response = { status: 400 };

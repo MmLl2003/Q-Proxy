@@ -281,7 +281,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v3.1-free-lr": {
@@ -298,7 +297,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4-flash-cheap-free-lr": {
@@ -307,7 +305,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4-flash-free-lr": {
@@ -316,7 +313,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4.1-flash-1017-free-lr": {
@@ -324,7 +320,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: no daily cap listed; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -333,7 +328,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -342,7 +336,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -360,7 +353,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "qwen3-next-80b-a3b-instruct-free-lr": {
@@ -393,7 +385,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "minimax-m3.1-flash-free-lr": {
@@ -401,7 +392,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: no daily cap listed; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -411,7 +401,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "kimi-k2.6-cheap-free-lr": {
@@ -420,7 +409,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "llama-3.3-70b-instruct-free-lr": {
@@ -489,10 +477,12 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "deprecated",
+    "deprecatedVerified": true,
+    "deprecatedReason": "Removed for new users (5/5 HTTP 404) — use gemini-3.5-flash-lite",
     "rpm": 10,
     "tpm": 250000,
     "rpd": 20,
-    "notes": "DEPRECATED 2026-11-27: HTTP 404 \"no longer available to new users\".",
+    "notes": "DEPRECATED 2026-11-27; re-verified 2026-12-31 (5/5 HTTP 404 \"no longer available to new users\").",
     "poolType": "renewable",
     "privacy": "may-train"
   },
@@ -686,34 +676,6 @@
     "status": "active",
     "poolType": "renewable"
   },
-  "google-lyria-3-clip-preview-or": {
-    "model": "google/lyria-3-clip-preview",
-    "provider": "openrouter",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: music-generation model, HTTP 400 on chat completions.",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "audio"
-      ],
-      "tools": false,
-      "reasoning": false
-    },
-    "poolType": "renewable"
-  },
-  "google-lyria-3-pro-preview-or": {
-    "model": "google/lyria-3-pro-preview",
-    "provider": "openrouter",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: music generation model, not a chat completions model.",
-    "poolType": "renewable"
-  },
   "liquid-lfm-3-1.7b-free-or": {
     "model": "liquid/lfm-3-1.7b:free",
     "provider": "openrouter",
@@ -783,8 +745,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: text-to-speech model, not a chat model; groq answers HTTP 400 (terms must be accepted).",
+    "status": "active",
+    "notes": "Text-to-speech model; Groq requires org-admin terms acceptance in playground.",
     "info": {
       "input": [
         "text"
@@ -795,7 +757,8 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "tts"
   },
   "allam-2-7b-gq": {
     "model": "allam-2-7b",
@@ -826,8 +789,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: text-to-speech model, not a chat model; groq answers HTTP 400 (terms must be accepted).",
+    "status": "active",
+    "notes": "Text-to-speech model; Groq requires org-admin terms acceptance in playground.",
     "info": {
       "input": [
         "text"
@@ -838,15 +801,16 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "tts"
   },
   "whisper-large-v3-gq": {
     "model": "whisper-large-v3",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: speech-to-text model, groq answers HTTP 400 \"does not support chat completions\".",
+    "status": "active",
+    "notes": "Speech-to-text model (not chat completions; listed live in Groq /models).",
     "info": {
       "input": [
         "audio"
@@ -857,7 +821,8 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "stt"
   },
   "openai-gpt-oss-safeguard-20b-gq": {
     "model": "openai/gpt-oss-safeguard-20b",
@@ -872,8 +837,8 @@
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-11-27: speech-to-text model, groq answers HTTP 400 \"does not support chat completions\".",
+    "status": "active",
+    "notes": "Speech-to-text model (not chat completions; listed live in Groq /models).",
     "info": {
       "input": [
         "audio"
@@ -884,25 +849,28 @@
       "tools": false,
       "reasoning": false
     },
-    "poolType": "renewable"
+    "poolType": "renewable",
+    "kind": "stt"
   },
   "meta-llama-llama-prompt-guard-2-86m-gq": {
     "model": "meta-llama/llama-prompt-guard-2-86m",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model.",
-    "poolType": "renewable"
+    "status": "active",
+    "notes": "Safety classifier (returns 0..1 score via /chat/completions; verified HTTP 200 2026-12-31).",
+    "poolType": "renewable",
+    "kind": "classifier"
   },
   "meta-llama-llama-prompt-guard-2-22m-gq": {
     "model": "meta-llama/llama-prompt-guard-2-22m",
     "provider": "groq",
     "reasoningSchema": null,
     "reasoning": {},
-    "status": "deprecated",
-    "notes": "DEPRECATED 2026-12-23: prompt-guard classifier model, not a chat completions model.",
-    "poolType": "renewable"
+    "status": "active",
+    "notes": "Safety classifier (returns 0..1 score via /chat/completions; verified HTTP 200 2026-12-31).",
+    "poolType": "renewable",
+    "kind": "classifier"
   },
   "openai-gpt-oss-20b-gq": {
     "model": "openai/gpt-oss-20b",
@@ -918,7 +886,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "starcoder2-15b-nv": {
@@ -1100,5 +1067,177 @@
     "status": "active",
     "poolType": "unlimited",
     "burnsOnFail": false
+  },
+  "gemini-4-helium-g": {
+    "model": "gemini-4-helium",
+    "provider": "google",
+    "status": "active",
+    "poolType": "renewable",
+    "privacy": "may-train",
+    "rpm": 5,
+    "tpm": 250000,
+    "rpd": 20,
+    "notes": "Added 2026-12-31 after live HTTP 200 probe. Real RPM/TPM/RPD unknown (missing from AI Studio table) — using conservative 5/250K/20 floor until published.",
+    "limitsEstimated": true
+  },
+  "sao10k-l3-8b-stheno-v3.2-mn": {
+    "model": "Sao10K/L3-8B-Stheno-v3.2",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 238ms, unmoderated RP)."
+  },
+  "mn-violet-lotus-12b-mn": {
+    "model": "FallenMerick/MN-Violet-Lotus-12B",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 273ms, unmoderated RP)."
+  },
+  "sao10k-l3-70b-euryale-v2.1-mn": {
+    "model": "Sao10K/L3-70B-Euryale-v2.1",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 289ms, unmoderated RP)."
+  },
+  "l3.3-ms-nevoria-70b-mn": {
+    "model": "Steelskull/L3.3-MS-Nevoria-70b",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 314ms, unmoderated RP)."
+  },
+  "mistral-small-3.2-24b-mn": {
+    "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": true,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 357ms, tools supported)."
+  },
+  "manta-mini-1.0-mn": {
+    "model": "meganova-ai/manta-mini-1.0",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 423ms, MegaNova Manta RP)."
+  },
+  "manta-flash-1.0-mn": {
+    "model": "meganova-ai/manta-flash-1.0",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 16384,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 445ms, MegaNova Manta RP)."
+  },
+  "sapphira-l3.3-70b-0.1-mn": {
+    "model": "BruhzWater/Sapphira-L3.3-70b-0.1",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 447ms, unmoderated RP)."
   }
 }

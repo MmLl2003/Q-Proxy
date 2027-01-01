@@ -1965,14 +1965,21 @@
         if (live.credits > 0) bits.push(`${n(live.credits)} credits/req${live.plan ? ` (${live.plan})` : ''}`);
         else if (pm) bits.push(`${n(pm.used)} / ${n(pm.limit)}/day`);
         else if (live.limit != null) bits.push(`cap ${n(live.limit)}/day`);
-        else if (live.free) bits.push('free');
+        else if (hop.dailyCap != null && hop.dailyCap !== '') {
+          const lp = (lastKeyPools || []).find(x => x.id === 'literouter-model:' + hop.model);
+          const used = lp && lp.keys && lp.keys[0] ? Number(lp.keys[0].used) || 0 : 0;
+          bits.push(`${n(used)} / ${n(hop.dailyCap)}/day (manual cap)`);
+        } else if (live.free) bits.push('free');
         if (live.free && b0?.freeHourly) bits.push(`${n(b0.freeHourly.used)}/${n(b0.freeHourly.limit)} hr`);
         if (live.free && b0?.freeFourHour) bits.push(`${n(b0.freeFourHour.used)}/${n(b0.freeFourHour.limit)} 4hr`);
-        if (hop.dailyCap != null && hop.dailyCap !== '' && live.limit !== Number(hop.dailyCap)) bits.push(`manual cap: ${n(hop.dailyCap)}/day`);
+        if (hop.dailyCap != null && hop.dailyCap !== '' && live.limit != null && live.limit !== Number(hop.dailyCap)) bits.push(`manual cap: ${n(hop.dailyCap)}/day`);
       } else {
         if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool per key (manual)');
-        else if (hop.dailyCap != null && hop.dailyCap !== '') bits.push(`${n(hop.dailyCap)}/day per key (manual)`);
-        else bits.push('not in live /models (manual)');
+        else if (hop.dailyCap != null && hop.dailyCap !== '') {
+          const lp = (lastKeyPools || []).find(x => x.id === 'literouter-model:' + hop.model);
+          const used = lp && lp.keys && lp.keys[0] ? Number(lp.keys[0].used) || 0 : 0;
+          bits.push(`${n(used)} / ${n(hop.dailyCap)}/day (manual)`);
+        } else bits.push('not in live /models (manual)');
       }
     } else if (hop.provider === 'google' && (hop.rpm || hop.tpm || hop.rpd)) {
       const g = lastGoogleUsage.find(m => m.model === hop.model);
@@ -2026,6 +2033,7 @@
     if (isOr) {
       return `<details class="hop-keys kp" data-kp="${escapeHtml(openKey)}"${openKeyPools.has(openKey) ? ' open' : ''}><summary style="font-size:11px;color:var(--text-faint);">switch key</summary>${rows}</details>`;
     }
+    if (poolId.startsWith('literouter-') && p.keys.length === 1) return ''; // single key: LIMITS row already shows used / cap!
     const cur = p.keys[p.active] || p.keys[0];
     return `<details class="hop-keys kp" data-kp="${escapeHtml(openKey)}"${openKeyPools.has(openKey) ? ' open' : ''}><summary><span class="gm-v"><b>${cur.used}</b> / ${cur.cap}</span> <span class="kp-key">${escapeHtml(cur.envName)}</span> <span class="kp-kind">${escapeHtml(kindNote)}</span></summary>${rows}</details>`;
   }

@@ -1242,38 +1242,39 @@
   },
   "glm-5.3": {
     "custom": true,
-    "model": "z-ai/glm-5.3:free",
-    "provider": "openrouter",
+    "model": "z-ai/glm-5.3-flash",
+    "provider": "nvidia",
     "status": "active",
-    "poolType": "renewable",
-    "notes": "Full GLM-5.3 / GLM-5.3-Flash multi-provider bundle (openrouter -> amd -> literouter -> literouter cheap -> crowllm -> nvidia unlimited). Reset-bump promotes expiring daily pools before reset.",
+    "poolType": "unlimited",
+    "limitType": "unlimited",
+    "retryBudgetMs": 300000,
+    "notes": "Full GLM-5.3 / GLM-5.3-Flash bundle. Normal order saves scarce pools (nvidia 5m retry -> literouter -> literouter cheap -> crowllm -> amd -> openrouter). Reset-bump promotes expiring daily pools by urgency (remaining / awakeMinutesLeft) before reset.",
     "fallback": {
-      "model": "GLM-5.3-Flash",
-      "provider": "amd",
+      "model": "glm-5.3-flash:free",
+      "provider": "literouter",
       "status": "active",
-      "rpm": 4,
       "poolType": "renewable",
       "fallback": {
-        "model": "glm-5.3-flash:free",
+        "model": "glm-5.3-flash-cheap:free",
         "provider": "literouter",
         "status": "active",
         "poolType": "renewable",
         "fallback": {
-          "model": "glm-5.3-flash-cheap:free",
-          "provider": "literouter",
+          "model": "glm-5.3-flash:free",
+          "provider": "crowllm",
           "status": "active",
           "poolType": "renewable",
           "fallback": {
-            "model": "glm-5.3-flash:free",
-            "provider": "crowllm",
+            "model": "GLM-5.3-Flash",
+            "provider": "amd",
             "status": "active",
+            "rpm": 4,
             "poolType": "renewable",
             "fallback": {
-              "model": "z-ai/glm-5.3-flash",
-              "provider": "nvidia",
+              "model": "z-ai/glm-5.3:free",
+              "provider": "openrouter",
               "status": "active",
-              "poolType": "unlimited",
-              "limitType": "unlimited"
+              "poolType": "renewable"
             }
           }
         }

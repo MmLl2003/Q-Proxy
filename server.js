@@ -2428,7 +2428,13 @@ function applyResetBump(providers, log) {
     }
   });
   if (!promoted.length) return providers;
-  promoted.sort((a, b) => (a.idx - b.idx) || (a.minLeft - b.minLeft) || (b.remFrac - a.remFrac));
+  // Sort expiring hops by burn urgency (requests per awake minute needed to drain before reset),
+  // breaking ties by chain order (a.idx - b.idx).
+  promoted.sort((a, b) => {
+    const urgA = a.q.remaining / Math.max(1, a.minLeft);
+    const urgB = b.q.remaining / Math.max(1, b.minLeft);
+    return (urgB - urgA) || (a.idx - b.idx);
+  });
   const out = [...promoted.map(p => p.hop), ...normal.map(n => n.hop)];
   if (promoted[0].idx !== 0 && typeof log === 'function') {
     const p = promoted[0];

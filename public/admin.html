@@ -159,6 +159,7 @@
     padding: 10px 14px; margin-bottom: 8px; font-size: 13px; line-height: 1.45;
   }
   .warn-item.experimental { border-color: rgba(167,139,250,.24); border-left-color: var(--experimental); background: linear-gradient(90deg, rgba(167,139,250,.08), transparent); }
+  .warn-item.warn-neutral { border-color: var(--border); border-left-color: var(--accent); background: var(--surface); }
   .warn-item .id { font-family: var(--font-mono); color: var(--text); }
   .warn-item .msg { color: var(--text-dim); }
 
@@ -1916,7 +1917,7 @@
       add(kind, `${PROVIDER_LABELS[prov] || prov} (${ws.length})`, `${(WARN_KIND[kind] || ['', ''])[1]}: ${shown}. Hover the ⚠ on each model for details.`);
     });
     const checkedBits = Object.entries(lastCatalogChecked).map(([p, t]) => `${PROVIDER_LABELS[p] || p} ${timeAgo(t)}`).join(' · ');
-    const checkRow = (autoCount || checkedBits) ? `<div class="warn-item"><span>↻</span><div><span class="id">Provider catalogs</span><br><span class="msg">${escapeHtml(checkedBits ? 'Last checked: ' + checkedBits + '.' : 'Not checked yet.')} Checked automatically every 6 hours and whenever you open a Sync panel.</span> <button class="btn-secondary" id="catalog-check-btn" style="margin-left:6px;">Check now</button></div></div>` : '';
+    const checkRow = (autoCount || checkedBits) ? `<div class="warn-item warn-neutral"><span>↻</span><div><span class="id">Provider catalogs</span><br><span class="msg">${escapeHtml(checkedBits ? 'Last checked: ' + checkedBits + '.' : 'Not checked yet.')} Checked automatically every 6 hours and whenever you open a Sync panel.</span> <button class="btn-secondary" id="catalog-check-btn" style="margin-left:6px;">Check now</button></div></div>` : '';
     const known = new Set(WARN_CATS.map(c => c[0]));
     const order = [...WARN_CATS, ...Object.keys(cats).filter(k => !known.has(k)).map(k => [k, ((WARN_KIND[k] || [k])[0]).replace(/^./, c => c.toUpperCase()), true])];
     const html = order.filter(([k]) => (cats[k] || []).length).map(([k, title, openDefault]) => {
@@ -1995,9 +1996,10 @@
   }
   // One pool of per-key daily counts as a collapsed "x / cap" line; click it to see every key and switch which one is drained first.
   // Every model that draws on the same pool shows the SAME number, because it is the same counter.
-  function renderKeyPool(poolId, kindNote) {
+  function renderKeyPool(poolId, kindNote, cardKey) {
     const p = lastKeyPools.find(x => x.id === poolId);
     if (!p || !p.keys.length) return '';
+    const openKey = cardKey ? `${poolId}|${cardKey}` : poolId;
     const isOr = poolId === 'openrouter';
     const shortName = (k, i) => isOr ? `key ${i + 1}/${p.keys.length}` : k.envName;
     const rows = p.keys.map((k, i) => {
@@ -2005,17 +2007,17 @@
       return `<div class="kp-row${i === p.active ? ' kp-on' : ''}"><span class="kp-name" title="${escapeHtml(k.envName)}">${escapeHtml(shortName(k, i))}</span><span class="gm-bar"><i style="width:${pct}%"></i></span><span class="gm-v"><b>${k.used}</b> / ${k.cap}</span>${i === p.active ? '<span class="kp-now">in use</span>' : `<button type="button" class="btn-secondary kp-pick" data-pin-pool="${escapeHtml(p.id)}" data-pin-idx="${i}">use</button>`}</div>`;
     }).join('');
     if (isOr) {
-      return `<details class="hop-keys kp" data-kp="${escapeHtml(p.id)}"${openKeyPools.has(p.id) ? ' open' : ''}><summary style="font-size:11px;color:var(--text-faint);">switch key</summary>${rows}</details>`;
+      return `<details class="hop-keys kp" data-kp="${escapeHtml(openKey)}"${openKeyPools.has(openKey) ? ' open' : ''}><summary style="font-size:11px;color:var(--text-faint);">switch key</summary>${rows}</details>`;
     }
     const cur = p.keys[p.active] || p.keys[0];
-    return `<details class="hop-keys kp" data-kp="${escapeHtml(p.id)}"${openKeyPools.has(p.id) ? ' open' : ''}><summary><span class="gm-v"><b>${cur.used}</b> / ${cur.cap}</span> <span class="kp-key">${escapeHtml(cur.envName)}</span> <span class="kp-kind">${escapeHtml(kindNote)}</span></summary>${rows}</details>`;
+    return `<details class="hop-keys kp" data-kp="${escapeHtml(openKey)}"${openKeyPools.has(openKey) ? ' open' : ''}><summary><span class="gm-v"><b>${cur.used}</b> / ${cur.cap}</span> <span class="kp-key">${escapeHtml(cur.envName)}</span> <span class="kp-kind">${escapeHtml(kindNote)}</span></summary>${rows}</details>`;
   }
-  function renderHopKeyBreakdown(hop) {
-    if (hop.provider === 'openrouter') return renderKeyPool('openrouter', 'shared by all OpenRouter models');
+  function renderHopKeyBreakdown(hop, cardKey) {
+    if (hop.provider === 'openrouter') return renderKeyPool('openrouter', 'shared by all OpenRouter models', cardKey);
     if (hop.provider === 'literouter') {
-      if (isLiterouterPremiumClientSide(hop)) return renderKeyPool('literouter-premium', 'shared by all premium models') || '';
+      if (isLiterouterPremiumClientSide(hop)) return renderKeyPool('literouter-premium', 'shared by all premium models', cardKey) || '';
       if (!(hop.dailyCap != null && hop.dailyCap !== '')) return '<div class="hop-keys">always free — no key to choose</div>';
-      return renderKeyPool('literouter-model:' + hop.model, 'this model only');
+      return renderKeyPool('literouter-model:' + hop.model, 'this model only', cardKey);
     }
     if (hop.provider === 'google') {
       // Google counts per model AND per key: every key is a "life", its used/limit is that life's hp.
@@ -2077,7 +2079,7 @@
       const warnBadge = (hw && limitsDiffer) ? `<span class="hop-warn-badge" data-kind="${escapeHtml(hw.kind)}" title="${escapeHtml(hw.detail)} (${hw.source === 'catalog' ? "from the provider's live list" : hw.source === 'request' ? 'seen in a real request' : 'from the saved table'}${hw.since ? ', since ' + escapeHtml(hw.since.slice(0, 10)) : ''})">⚠ ${escapeHtml((WARN_KIND[hw.kind] || [hw.kind])[0])}</span>` : '';
       const recent = i === mostRecentIdx ? ' hop-active-recent' : '';
       if (compact) {   // single hop: the card already names the provider and the model, so only what is new (usage, warnings) is shown
-        const bits = `${usageStr ? `<span class="hop-usage">${usageStr}</span>` : ''}${skipBadge}${warnBadge}${renderHopKeyBreakdown(hop)}`;
+        const bits = `${usageStr ? `<span class="hop-usage">${usageStr}</span>` : ''}${skipBadge}${warnBadge}${renderHopKeyBreakdown(hop, `${entryId}|${i}`)}`;
         return bits.trim() ? `<div class="hop hop-compact${recent}">${bits}</div>` : '';
       }
       const arrow = i > 0 ? '<div class="chain-arrow">↓ fallback</div>' : '';
@@ -2111,7 +2113,7 @@
         <span class="hop-model copyable" data-copy="${escapeHtml(hop.model)}" title="Click to copy">${escapeHtml(hop.model)}</span>
         ${hMetaRows ? `<div class="hop-meta model-meta">${hMetaRows}</div>` : ''}
         <div class="hop-foot">${usageStr ? `<span class="hop-usage">${usageStr}</span>` : ''}${skipBadge}${warnBadge}</div>
-        ${renderHopKeyBreakdown(hop)}
+        ${renderHopKeyBreakdown(hop, `${entryId}|${i}`)}
         ${renderHopCard(hop)}
       </div>`;
     }).join('');

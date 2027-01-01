@@ -1975,7 +1975,7 @@ function allHopWarnings() {
 }
 async function runCatalogCheck(onlyProvider) {
   const results = {};
-  for (const provider of SYNCABLE_PROVIDERS) {
+  for (const provider of syncableProviders()) {
     if (onlyProvider && provider !== onlyProvider) continue;
     try {
       const { base, key } = getProviderConfigReadOnly(provider);
@@ -5647,7 +5647,15 @@ app.delete('/admin/api/presets/:key', requireAdmin, async (req, res) => {
 // that would have caught the glm-5.2 deprecation, and the way to
 // confirm whether kimi-k3 is actually live, days ahead of time.
 // ============================================================
-const SYNCABLE_PROVIDERS = new Set(['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm', 'meganova', 'deepseek']);
+// Default-allow: every known/configured provider is syncable unless listed here.
+const UNSYNCABLE_PROVIDERS = new Set();
+const ALL_KNOWN_PROVIDERS = ['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm', 'meganova', 'deepseek'];
+const isProviderSyncable = (p) => Boolean(p) && !UNSYNCABLE_PROVIDERS.has(p);
+function syncableProviders() {
+  const all = new Set(ALL_KNOWN_PROVIDERS);
+  for (const entry of Object.values(MODEL_MAPPING || {})) { let h = entry, d = 0; while (h && d++ < 50) { if (h.provider) all.add(h.provider); h = h.fallback; } }
+  return [...all].filter(isProviderSyncable);
+}
 
 // Snapshot of Literouter's account dashboard (Sep 2026) — the free-tier
 // list's own daily caps, and the Premium Basic list: specifically the
@@ -6229,7 +6237,7 @@ function qproxyModelsFor(provider) {
 const SYNC_KEY_HINT = { nvidia: 'YOUR_NVIDIA_KEY', zai: 'YOUR_ZAI_API_KEY', google: 'YOUR_GOOGLE_KEY', openrouter: 'YOUR_OPENROUTER_KEY', literouter: 'YOUR_LITEROUTER_KEY', groq: 'YOUR_GROQ_API_KEY', amd: 'YOUR_RADEON_API_KEY', crowllm: 'YOUR_CROWLLM_API_KEY', meganova: 'YOUR_MEGANOVA_KEY', deepseek: 'YOUR_DEEPSEEK_KEY' };
 app.get('/admin/api/sync/:provider/raw', requireAdmin, async (req, res) => {
   const provider = req.params.provider;
-  if (!SYNCABLE_PROVIDERS.has(provider)) return res.status(400).json({ error: { message: `No live catalog check for "${provider}".`, type: 'invalid_request_error', code: 400 } });
+  if (!isProviderSyncable(provider)) return res.status(400).json({ error: { message: `No live catalog check for "${provider}".`, type: 'invalid_request_error', code: 400 } });
   const { base, key } = getProviderConfigReadOnly(provider);
   const url = `${base}/models`;
   const meta = { provider, method: 'GET', url, hasKey: !!key, curl: `curl -s -H "Authorization: Bearer ${SYNC_KEY_HINT[provider] || 'YOUR_KEY'}" ${url}` };
@@ -6371,9 +6379,9 @@ async function buildSyncReport(provider, opts) {
 }
 app.get('/admin/api/sync/:provider', requireAdmin, async (req, res) => {
   const provider = req.params.provider;
-  if (!SYNCABLE_PROVIDERS.has(provider)) {
+  if (!isProviderSyncable(provider)) {
     return res.status(400).json({
-      error: { message: `No live catalog check available for "${provider}" — either it doesn't publish a /models list, or it isn't wired into SYNCABLE_PROVIDERS yet. Track it manually for now.`, type: 'invalid_request_error', code: 400 }
+      error: { message: `Provider "${provider}" is listed in UNSYNCABLE_PROVIDERS (no live catalog check). Track it manually for now.`, type: 'invalid_request_error', code: 400 }
     });
   }
   try {
@@ -6390,7 +6398,7 @@ const PAID_TIERS = new Set(['paid', 'paidonly', 'inaccessible']);
 // Every provider's catalog in one answer: for each one, the models you already have linked and the ones you do not,
 // each with its tier label. Paid ones are included but flagged (paid:true) so the page can hide or show them.
 app.get('/admin/api/all-models', requireAdmin, async (req, res) => {
-  const out = await Promise.all([...SYNCABLE_PROVIDERS].map(async (provider) => {
+  const out = await Promise.all(syncableProviders().map(async (provider) => {
     const mine = qproxyModelsFor(provider);
     try {
       const r = await buildSyncReport(provider, { readOnly: true });
@@ -6403,14 +6411,14 @@ app.get('/admin/api/all-models', requireAdmin, async (req, res) => {
   }));
   // Providers with no live list (DeepSeek, MegaNova, ...): only what you have linked.
   const extra = new Set();
-  for (const entry of Object.values(MODEL_MAPPING || {})) { let h = entry, d = 0; while (h && d++ < 50) { if (h.provider && !SYNCABLE_PROVIDERS.has(h.provider)) extra.add(h.provider); h = h.fallback; } }
+  for (const entry of Object.values(MODEL_MAPPING || {})) { let h = entry, d = 0; while (h && d++ < 50) { if (h.provider && !isProviderSyncable(h.provider)) extra.add(h.provider); h = h.fallback; } }
   for (const provider of [...extra].sort()) out.push({ provider, ok: true, noLiveList: true, linked: qproxyModelsFor(provider).slugs, notLinked: [], noLongerListed: [] });
   res.json({ providers: out.sort((x, y) => x.provider.localeCompare(y.provider)) });
 });
 
 app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
   const provider = req.params.provider;
-  if (!SYNCABLE_PROVIDERS.has(provider)) {
+  if (!isProviderSyncable(provider)) {
     return res.status(400).json({ error: { message: `Provider "${provider}" is not syncable.`, type: 'invalid_request_error', code: 400 } });
   }
   const { model, id, status, poolType, limitType, reasoningOverride } = req.body || {};
@@ -6509,7 +6517,7 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
 
 app.post('/admin/api/sync/:provider/remove', requireAdmin, async (req, res) => {
   const provider = req.params.provider;
-  if (!SYNCABLE_PROVIDERS.has(provider)) {
+  if (!isProviderSyncable(provider)) {
     return res.status(400).json({ error: { message: `Provider "${provider}" is not syncable.`, type: 'invalid_request_error', code: 400 } });
   }
   const { model } = req.body || {};

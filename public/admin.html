@@ -1235,7 +1235,7 @@
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
   const PROVIDER_LABELS = { nvidia: 'NVIDIA NIM', zai: 'Z.AI', google: 'Google AI Studio', openrouter: 'OpenRouter', literouter: 'Literouter', meganova: 'MegaNova', groq: 'Groq', amd: 'AMD', crowllm: 'CrowLLM', deepseek: 'DeepSeek' };
-  const SYNCABLE = new Set(['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm']);
+  const UNSYNCABLE = new Set(); // default-allow: only list providers with no /models endpoint
 
   // ---------- provider badges ----------
   // A small letter badge per provider on a muted tint picked from the provider's position in PROVIDER_LABELS (never a brand colour).
@@ -2952,12 +2952,12 @@
     $('#providers').innerHTML = visibleProviders.map(provider => {
       const items = sortModelItems(groups[provider] || []);
       const syncOpen = syncState[provider] && !syncState[provider].loading;
-      const syncBtn = (!isAllTab && SYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? `Hide ${PROVIDER_LABELS[provider] || provider} updates` : `Check ${PROVIDER_LABELS[provider] || provider} for updates`}</button>` : '';
+      const syncBtn = (!isAllTab && !UNSYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? `Hide ${PROVIDER_LABELS[provider] || provider} updates` : `Check ${PROVIDER_LABELS[provider] || provider} for updates`}</button>` : '';
       const cards = items.length ? `<div class="model-cards">${items.map(item => renderModelCard(item)).join('')}</div>` : '';
       return `<div class="provider-group" data-provider="${provider}">
         <div class="provider-group-head">
           <span class="pname">${providerBadge(provider)}<span>${escapeHtml(PROVIDER_LABELS[provider] || provider)} <span style="color:var(--text-faint);font-weight:400;">(${items.length})</span></span></span>
-          <span>${syncBtn}${(!isAllTab && SYNCABLE.has(provider)) ? `<button type="button" class="sync-api-btn ${syncApi[provider] && syncApi[provider].open ? 'on' : ''}" data-sync-api="${provider}" title="Show the exact API call behind this check, so you can test it by hand">API call</button>` : ''}</span>
+          <span>${syncBtn}${(!isAllTab && !UNSYNCABLE.has(provider)) ? `<button type="button" class="sync-api-btn ${syncApi[provider] && syncApi[provider].open ? 'on' : ''}" data-sync-api="${provider}" title="Show the exact API call behind this check, so you can test it by hand">API call</button>` : ''}</span>
         </div>
         ${isAllTab ? '' : renderSyncApi(provider)}
         ${isAllTab ? '' : renderSyncResult(provider)}

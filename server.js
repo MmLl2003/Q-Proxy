@@ -5902,9 +5902,9 @@ function inferReasoningSchema(provider, model) {
 // it depends on NVIDIA's page structure staying the same, so the result
 // is always shown for review before anything is written to config —
 // never applied silently.
-const DETECT_BOOL_KEY_RE = /^(enable[_-]?thinking|thinking|reasoning|enable[_-]?reasoning|thinking[_-]?mode|show[_-]?thinking|show[_-]?reasoning|reasoning[_-]?enabled|thinking[_-]?enabled|include[_-]?reasoning)$/i;
-const DETECT_EFFORT_KEY_RE = /^(reasoning[_-]?effort|thinking[_-]?effort|effort|reasoning[_-]?level|thinking[_-]?level|reasoning[_-]?budget|thinking[_-]?budget)$/i;
-const DETECT_REASONING_HINT_RE = /think|reason/i;
+const DETECT_BOOL_KEY_RE = /^(enable[_-]?(thinking|reasoning|thought)|thinking|reasoning|thought|think|thinking[_-]?mode|show[_-]?(thinking|reasoning|thought)|(thinking|reasoning|thought)[_-]?enabled|include[_-]?(reasoning|thinking|thought))$/i;
+const DETECT_EFFORT_KEY_RE = /^((reasoning|thinking|thought)[_-]?(effort|level|budget)|effort)$/i;
+const DETECT_REASONING_HINT_RE = /think|reason|thought/i;
 
 function extractBalancedJsonFrom(text, fromIdx) {
   const start = text.indexOf('{', Math.max(0, fromIdx));
@@ -6002,14 +6002,39 @@ function detectReasoningFromExampleServer(exampleText, valuesText) {
     result.error = 'Could not find a valid JSON object in that text.';
     return result;
   }
+  const extraBody = (parsed.extra_body && typeof parsed.extra_body === 'object' && !Array.isArray(parsed.extra_body)) ? parsed.extra_body : null;
+  const ctKwargs = (parsed.chat_template_kwargs && typeof parsed.chat_template_kwargs === 'object' && !Array.isArray(parsed.chat_template_kwargs))
+    ? parsed.chat_template_kwargs
+    : (extraBody && extraBody.chat_template_kwargs && typeof extraBody.chat_template_kwargs === 'object' && !Array.isArray(extraBody.chat_template_kwargs))
+      ? extraBody.chat_template_kwargs
+      : null;
   const containers = [
     { obj: parsed, transport: 'top_level' },
-    { obj: (parsed.chat_template_kwargs && typeof parsed.chat_template_kwargs === 'object' && !Array.isArray(parsed.chat_template_kwargs)) ? parsed.chat_template_kwargs : null, transport: 'chat_template_kwargs' }
+    { obj: extraBody, transport: 'top_level' },
+    { obj: ctKwargs, transport: 'chat_template_kwargs' }
   ].filter(c => c.obj);
 
   for (const { obj, transport } of containers) {
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'chat_template_kwargs') continue;
+      if (k === 'chat_template_kwargs' || k === 'extra_body') continue;
+      if (v !== null && typeof v === 'object' && !Array.isArray(v) && DETECT_REASONING_HINT_RE.test(k)) {
+        // Absorb common nested thinking/reasoning shapes into thinking-and-effort before falling back to raw.
+        let absorbed = false;
+        if (typeof v.type === 'string' && /^(enabled|disabled)$/i.test(v.type) && !result.toggle) {
+          result.toggle = { key: k, value: /^enabled$/i.test(v.type), transport, absorbedFrom: `${k}.type` };
+          absorbed = true;
+        }
+        if (typeof v.enabled === 'boolean' && !result.toggle) {
+          result.toggle = { key: k, value: v.enabled, transport, absorbedFrom: `${k}.enabled` };
+          absorbed = true;
+        }
+        if ((typeof v.effort === 'string' || typeof v.effort === 'number') && !result.effort) {
+          result.effort = { key: 'reasoning_effort', value: String(v.effort), transport, absorbedFrom: `${k}.effort` };
+          absorbed = true;
+        }
+        if (!absorbed) result.extraKeys.push({ key: k, value: v, transport });
+        continue;
+      }
       if (v !== null && typeof v === 'object' && DETECT_REASONING_HINT_RE.test(k)) {
         result.extraKeys.push({ key: k, value: v, transport });
         continue;

@@ -1079,5 +1079,165 @@
     "rpd": 20,
     "notes": "Added 2026-12-31 after live HTTP 200 probe. Real RPM/TPM/RPD unknown (missing from AI Studio table) — using conservative 5/250K/20 floor until published.",
     "limitsEstimated": true
+  },
+  "sao10k-l3-8b-stheno-v3.2-mn": {
+    "model": "Sao10K/L3-8B-Stheno-v3.2",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 238ms, unmoderated RP)."
+  },
+  "mn-violet-lotus-12b-mn": {
+    "model": "FallenMerick/MN-Violet-Lotus-12B",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 273ms, unmoderated RP)."
+  },
+  "sao10k-l3-70b-euryale-v2.1-mn": {
+    "model": "Sao10K/L3-70B-Euryale-v2.1",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 289ms, unmoderated RP)."
+  },
+  "l3.3-ms-nevoria-70b-mn": {
+    "model": "Steelskull/L3.3-MS-Nevoria-70b",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 314ms, unmoderated RP)."
+  },
+  "mistral-small-3.2-24b-mn": {
+    "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": true,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 357ms, tools supported)."
+  },
+  "manta-mini-1.0-mn": {
+    "model": "meganova-ai/manta-mini-1.0",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 8192,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 423ms, MegaNova Manta RP)."
+  },
+  "manta-flash-1.0-mn": {
+    "model": "meganova-ai/manta-flash-1.0",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 16384,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 445ms, MegaNova Manta RP)."
+  },
+  "sapphira-l3.3-70b-0.1-mn": {
+    "model": "BruhzWater/Sapphira-L3.3-70b-0.1",
+    "provider": "meganova",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable",
+    "info": {
+      "context": 65536,
+      "input": [
+        "text"
+      ],
+      "output": [
+        "text"
+      ],
+      "tools": false,
+      "reasoning": false
+    },
+    "notes": "Verified free live 2027-01-01 (HTTP 200, 447ms, unmoderated RP)."
   }
 }

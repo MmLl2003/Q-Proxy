@@ -354,6 +354,56 @@ function amdPointsSnapshot() {
 // Free ($0/$0) models keep pricing hidden on cards; paid models show $/1M automatically.
 const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead, request, input, output, tools, reasoning } }
 const literouterLiveMeta = {};  // { "glm-5.3-flash:free": { plan, free, credits, limit, context, maxOutput, input, output, tools, reasoning, type, uncensored } }
+let literouterMetaLastSyncAt = 0;
+const crowllmPricingCache = { byModel: {}, fetchedAt: 0 };
+async function refreshCrowllmPricing(force = false) {
+  if (!force && crowllmPricingCache.fetchedAt && Date.now() - crowllmPricingCache.fetchedAt < 60 * 1000) return true;
+  try {
+    const r = await axios.get('https://crowllm.com/api/pricing', { timeout: 15000 });
+    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+    const next = {};
+    for (const row of rows) {
+      if (!row?.model_name) continue;
+      next[row.model_name] = {
+        ratio: Number(row.model_ratio) || 0,
+        price: Number(row.model_price) || 0,
+        groups: Array.isArray(row.enable_groups) ? row.enable_groups : [],
+      };
+    }
+    crowllmPricingCache.byModel = next;
+    crowllmPricingCache.fetchedAt = Date.now();
+    return true;
+  } catch (e) {
+    log('WARN', `[crowllm] could not refresh /api/pricing: ${e.message}`);
+    return false;
+  }
+}
+async function verifyCrowllmStillFree(model) {
+  const ok = await refreshCrowllmPricing(false);
+  if (!ok || Date.now() - crowllmPricingCache.fetchedAt > 5 * 60 * 1000) {
+    return { allowed: false, reason: 'crowllm-pricing-unavailable' };
+  }
+  const p = crowllmPricingCache.byModel[model];
+  if (!p) return { allowed: false, reason: 'crowllm-unlisted-in-pricing' };
+  if (p.ratio !== 0 || p.price !== 0) return { allowed: false, reason: `crowllm-turned-paid(ratio=${p.ratio},price=${p.price})` };
+  return { allowed: true };
+}
+async function verifyLiterouterUnchanged(providerConfig) {
+  if (!literouterMetaLastSyncAt || Date.now() - literouterMetaLastSyncAt > 5 * 60 * 1000) {
+    await refreshLiterouterMeta();
+  }
+  const model = providerConfig.model;
+  const live = literouterLiveMeta[model];
+  if (!live) return { allowed: true }; // unlisted/secret model: don't falsely block manual entries
+  const expectsFree = /:free\b/.test(String(model || '')) || !isLiterouterPremium(providerConfig);
+  if (expectsFree && (!live.free || live.credits > 0)) {
+    return { allowed: false, reason: `literouter-turned-paid(credits=${live.credits},plan=${live.plan || '?'})` };
+  }
+  if (live.plan && live.plan !== 'basic' && providerConfig.poolType !== 'paid' && providerConfig.poolType !== 'practically-paid') {
+    return { allowed: false, reason: `literouter-tier-changed(plan=${live.plan})` };
+  }
+  return { allowed: true };
+}
 const literouterLiveBalance = {}; // { "LITEROUTER_KEY_1": { plan, verified, spendable, daily, permanentCredit, freeHourly, freeFourHour, freePerModel, keyFlags, fetchedAt } }
 const groqRateLimits = {}; // { "qwen/qwen3.8-27b": { reqLimit, reqRem, reqReset, tokLimit, tokRem, tokReset, updatedAt } }
 function captureGroqRateHeaders(model, headers) {
@@ -418,7 +468,7 @@ async function refreshLiterouterMeta() {
       };
       loaded++;
     }
-    if (loaded) log('INFO', `[literouter] loaded live tier/cost/cap metadata for ${loaded} model(s)`);
+    if (loaded) { literouterMetaLastSyncAt = Date.now(); log('INFO', `[literouter] loaded live tier/cost/cap metadata for ${loaded} model(s)`); }
   } catch (e) {
     log('WARN', `[literouter] could not refresh /models metadata (falling back to legacy table): ${e.message}`);
   }
@@ -3297,6 +3347,28 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         }
       }
       if (unlimited && keyAttemptsMax > 1 && triedKeys.size >= keyAttemptsMax) triedKeys.clear();
+      // Pre-flight guard: verify CrowLLM / Literouter haven't silently changed price or tier
+      // before sending a request (protects CrowLLM's $6 wallet and Literouter's daily pool).
+      if (providerConfig.provider === 'crowllm' && providerConfig.poolType !== 'paid') {
+        const chk = await verifyCrowllmStillFree(providerConfig.model);
+        if (!chk.allowed) {
+          log('WARN', `Skipping crowllm/${providerConfig.model} — pre-flight check blocked it (${chk.reason}) to protect wallet`);
+          attempts.push({ provider: 'crowllm', model: providerConfig.model, outcome: 'skipped', reason: chk.reason });
+          trackSkip('crowllm', providerConfig.model, chk.reason);
+          skippedThisHop = true;
+          break;
+        }
+      }
+      if (providerConfig.provider === 'literouter') {
+        const chk = await verifyLiterouterUnchanged(providerConfig);
+        if (!chk.allowed) {
+          log('WARN', `Skipping literouter/${providerConfig.model} — pre-flight check blocked it (${chk.reason})`);
+          attempts.push({ provider: 'literouter', model: providerConfig.model, outcome: 'skipped', reason: chk.reason });
+          trackSkip('literouter', providerConfig.model, chk.reason);
+          skippedThisHop = true;
+          break;
+        }
+      }
       // Re-picked every attempt, not just once before the loop — so a
       // retried literouter hop rotates to a different key on failure
       // instead of hammering the one key that just failed for the whole
@@ -6254,9 +6326,13 @@ async function buildSyncReport(provider, opts) {
       for (const id of newlyAvailable) modelInfo[id] = classifyOpenRouterModel(rawById.get(id) || { id });
       newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
     } else if (provider === 'crowllm') {
-      // CrowLLM: a ":free" id bills $0 ... except some (14 of ~90 when its author counted) that still bill credit, so "free" here means
-      // "named :free", not "verified $0". The exact per-model price is in GET https://crowllm.com/api/pricing (public, no key).
-      for (const id of newlyAvailable) modelInfo[id] = { tier: /:free(-thinking)?$/.test(id) ? 'free' : 'paid', cost: null, uncensored: null };
+      // Check live /api/pricing so ":free" traps with ratio/price > 0 are correctly flagged paid.
+      await refreshCrowllmPricing(true);
+      for (const id of newlyAvailable) {
+        const p = crowllmPricingCache.byModel[id];
+        const isZero = p && p.ratio === 0 && p.price === 0;
+        modelInfo[id] = { tier: isZero ? 'free' : 'paid', cost: (p && p.ratio > 0) ? p.ratio : null, uncensored: null };
+      }
       newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
     } else if (provider === 'zai') {
       // Z.ai's /models has no prices; the free list is baked into provider-limits.json (from Z.ai's official pricing page).

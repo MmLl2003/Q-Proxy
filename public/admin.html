@@ -1086,7 +1086,7 @@
       <button type="button" class="btn-secondary" id="tool-limits-btn">✏️ Edit Google / Literouter limits</button>
       <button type="button" class="btn-secondary" id="tool-cards-btn">📄 Model cards</button>
       <button type="button" class="btn-secondary" id="tool-gpaste-btn" title="Paste the AI Studio rate-limit table: no restart, no file to push">📋 Paste Google table</button>
-      <button type="button" class="btn-secondary" id="tool-lpaste-btn" title="Paste the Literouter model cards: no restart, no file to push">📋 Paste Literouter cards</button>
+      <button type="button" class="btn-secondary" id="tool-lpaste-btn" title="Legacy fallback for secret/unlisted Literouter models or manual overrides (live /v1/models + /v1/balance are now automatic)">📋 Paste Literouter cards (legacy fallback)</button>
     </div>
     <div id="tool-allmodels" hidden class="tool-panel"></div>
     <div id="tool-limits" hidden class="tool-panel"></div>
@@ -1610,6 +1610,8 @@
   ];
   const SORT_LABELS = { name: 'Name', 'caps-desc': 'Most capable', 'caps-asc': 'Least capable', 'ctx-desc': 'Largest context', 'out-desc': 'Largest output' };
   let lastModelsDevMeta = {};
+  let lastLiterouterMeta = {};
+  let lastLiterouterBalance = {};
   function lookupModelsDevClient(provider, model) {
     if (!lastModelsDevMeta || !provider || !model) return null;
     const clean = provider === 'google' ? String(model).replace(/^models\//i, '') : String(model);
@@ -1618,14 +1620,15 @@
   function modelCapsClient(entry) {
     const info = (entry && typeof entry.info === 'object' && entry.info) || {};
     const md = lookupModelsDevClient(entry.provider, entry.model);
+    const lr = entry.provider === 'literouter' ? (lastLiterouterMeta && lastLiterouterMeta[entry.model]) : null;
     const orm = entry.provider === 'openrouter' ? (lastOpenRouterMeta && lastOpenRouterMeta[entry.model]) : null;
-    const context = Number(info.context) || Number(md?.context) || Number(orm?.contextLength) || 0;
-    const maxOutput = Number(info.maxOutput) || Number(md?.maxOutput) || Number(orm?.maxOut) || 0;
-    const input = Array.isArray(info.input) ? info.input : (Array.isArray(md?.input) ? md.input : (Array.isArray(orm?.input) ? orm.input : null));
-    const output = Array.isArray(info.output) ? info.output : (Array.isArray(md?.output) ? md.output : (Array.isArray(orm?.output) ? orm.output : null));
-    const tools = typeof info.tools === 'boolean' ? info.tools : (entry.tools === false ? false : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : null)));
-    const reasoning = typeof info.reasoning === 'boolean' ? info.reasoning : (entry.reasoningSchema ? true : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : null)));
-    return { context, maxOutput, input, output, tools, reasoning, type: md?.type || '', desc: md?.desc || '' };
+    const context = Number(info.context) || Number(lr?.context) || Number(md?.context) || Number(orm?.contextLength) || 0;
+    const maxOutput = Number(info.maxOutput) || Number(lr?.maxOutput) || Number(md?.maxOutput) || Number(orm?.maxOut) || 0;
+    const input = Array.isArray(info.input) ? info.input : (Array.isArray(lr?.input) ? lr.input : (Array.isArray(md?.input) ? md.input : (Array.isArray(orm?.input) ? orm.input : null)));
+    const output = Array.isArray(info.output) ? info.output : (Array.isArray(lr?.output) ? lr.output : (Array.isArray(md?.output) ? md.output : (Array.isArray(orm?.output) ? orm.output : null)));
+    const tools = typeof info.tools === 'boolean' ? info.tools : (entry.tools === false ? false : (typeof lr?.tools === 'boolean' ? lr.tools : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : null))));
+    const reasoning = typeof info.reasoning === 'boolean' ? info.reasoning : (entry.reasoningSchema ? true : (typeof lr?.reasoning === 'boolean' ? lr.reasoning : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : null))));
+    return { context, maxOutput, input, output, tools, reasoning, type: lr?.type || md?.type || '', desc: md?.desc || '' };
   }
   function inferKindClient(entry) {
     if (!entry) return 'chat';
@@ -1954,9 +1957,23 @@
     const n = (v) => Number(v).toLocaleString();
     const bits = [];
     if (hop.provider === 'literouter') {
-      if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool per key (not per model)');
-      else if (hop.dailyCap != null && hop.dailyCap !== '') bits.push(`${n(hop.dailyCap)} requests/day per key · resets 00:00 GMT+7`);
-      else bits.push('no per-model daily cap set (treated as unlimited)');
+      const live = lastLiterouterMeta && lastLiterouterMeta[hop.model];
+      const bals = Object.values(lastLiterouterBalance || {});
+      const b0 = bals[0] || null;
+      const pm = b0 && Array.isArray(b0.freePerModel) ? b0.freePerModel.find(x => x.model === hop.model) : null;
+      if (live) {
+        if (live.credits > 0) bits.push(`${n(live.credits)} credits/req${live.plan ? ` (${live.plan})` : ''}`);
+        else if (pm) bits.push(`${n(pm.used)} / ${n(pm.limit)}/day`);
+        else if (live.limit != null) bits.push(`cap ${n(live.limit)}/day`);
+        else if (live.free) bits.push('free');
+        if (live.free && b0?.freeHourly) bits.push(`${n(b0.freeHourly.used)}/${n(b0.freeHourly.limit)} hr`);
+        if (live.free && b0?.freeFourHour) bits.push(`${n(b0.freeFourHour.used)}/${n(b0.freeFourHour.limit)} 4hr`);
+        if (hop.dailyCap != null && hop.dailyCap !== '' && live.limit !== Number(hop.dailyCap)) bits.push(`manual cap: ${n(hop.dailyCap)}/day`);
+      } else {
+        if (isLiterouterPremiumClientSide(hop)) bits.push('shared premium pool per key (manual)');
+        else if (hop.dailyCap != null && hop.dailyCap !== '') bits.push(`${n(hop.dailyCap)}/day per key (manual)`);
+        else bits.push('not in live /models (manual)');
+      }
     } else if (hop.provider === 'google' && (hop.rpm || hop.tpm || hop.rpd)) {
       const g = lastGoogleUsage.find(m => m.model === hop.model);
       const k = g && g.keys && g.keys[0];
@@ -2966,11 +2983,19 @@
     // copy of every key's usage disconnected from the model it's about.
     const capped = usage.literouterCappedModels || [];
     const premiumPool = usage.literouterPremiumPool || [];
+    const lrBalEntries = Object.entries(usage.literouterLiveBalance || {});
+    const lrBalHtml = lrBalEntries.map(([envName, b]) => {
+      const d = b.daily ? `${b.daily.used} / ${b.daily.limit}` : '—';
+      const hr = b.freeHourly ? `${b.freeHourly.used}/${b.freeHourly.limit}` : '—';
+      const fh = b.freeFourHour ? `${b.freeFourHour.used}/${b.freeFourHour.limit}` : '—';
+      return `<div class="usage-row"><span class="k">${escapeHtml(envName)}${b.plan ? ` (${escapeHtml(b.plan)})` : ''}</span><span class="v"><b>${d}</b> daily</span></div>
+      <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">perm: ${b.permanentCredit || 0} · free ${hr} hr · ${fh} 4hr · spendable: ${b.spendable ?? '—'}</span></div>`;
+    }).join('');
     cards.push(`<div class="usage-card"><h3>Literouter</h3>
       <div class="usage-row"><span class="k">Keys loaded</span><span class="v">${usage.literouterKeysLoaded}</span></div>
-      <div class="usage-row"><span class="k">Free-tier models with a cap tracked</span><span class="v">${capped.length}</span></div>
-      <div class="usage-row"><span class="k">Premium pool</span><span class="v">${premiumPool.length ? `shared across ${premiumPool.length} key(s)` : '—'}</span></div>
-      <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">Per-key numbers are on each model's own card, in Models by provider ↑</span></div>
+      ${lrBalHtml || `<div class="usage-row"><span class="k">Free-tier models with a cap tracked</span><span class="v">${capped.length}</span></div>
+      <div class="usage-row"><span class="k">Premium pool</span><span class="v">${premiumPool.length ? `shared across ${premiumPool.length} key(s)` : '—'}</span></div>`}
+      <div class="usage-row" style="border-bottom:none;"><span class="k" style="color:var(--text-faint);font-size:11px;">Live via /v1/balance &amp; /v1/models (legacy paste kept as fallback)</span></div>
     </div>`);
     const amdPool = usage.amdPointsPool || [];
     if (amdPool.length) {
@@ -3108,6 +3133,8 @@
         lastAmdPricing = usageRes.amdModelPricing || {};
         lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
         lastModelsDevMeta = usageRes.modelsDevMeta || {};
+        lastLiterouterMeta = usageRes.literouterLiveMeta || {};
+        lastLiterouterBalance = usageRes.literouterLiveBalance || {};
         renderQuickUsage(currentModels, lastUsageList);
         renderUsage(usageRes);
       }
@@ -5936,6 +5963,8 @@
     lastAmdPricing = usageRes.amdModelPricing || {};
     lastOpenRouterMeta = usageRes.openrouterModelMeta || {};
     lastModelsDevMeta = usageRes.modelsDevMeta || {};
+    lastLiterouterMeta = usageRes.literouterLiveMeta || {};
+    lastLiterouterBalance = usageRes.literouterLiveBalance || {};
     renderFilterControls(modelsRes.models);
     const usageIndex = buildUsageIndex(usageRes.providerUsage);
     renderStats(modelsRes.models);

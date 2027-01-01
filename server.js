@@ -353,6 +353,94 @@ function amdPointsSnapshot() {
 // Live OpenRouter metadata (public /api/v1/models — no auth needed): context_length + pricing.
 // Free ($0/$0) models keep pricing hidden on cards; paid models show $/1M automatically.
 const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead, request, input, output, tools, reasoning } }
+const literouterLiveMeta = {};  // { "glm-5.3-flash:free": { plan, free, credits, limit, context, maxOutput, input, output, tools, reasoning, type, uncensored } }
+const literouterLiveBalance = {}; // { "LITEROUTER_KEY_1": { plan, verified, spendable, daily, permanentCredit, freeHourly, freeFourHour, freePerModel, keyFlags, fetchedAt } }
+let literouterBalanceLastSyncAt = 0;
+let literouterBalanceSyncInFlight = false;
+function filteredLiterouterLiveMeta() {
+  const out = {};
+  for (const entry of Object.values(MODEL_MAPPING || {})) {
+    let cur = entry;
+    while (cur) {
+      if (cur.provider === 'literouter' && cur.model && literouterLiveMeta[cur.model]) {
+        out[cur.model] = literouterLiveMeta[cur.model];
+      }
+      cur = cur.fallback || null;
+    }
+  }
+  return out;
+}
+async function refreshLiterouterMeta() {
+  if (!LITEROUTER_KEYS.length) return;
+  try {
+    const r = await axios.get('https://api.literouter.com/v1/models', {
+      headers: { Authorization: `Bearer ${LITEROUTER_KEYS[0]}` }, timeout: 25000,
+    });
+    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+    let loaded = 0;
+    for (const row of rows) {
+      if (!row?.id) continue;
+      const caps = row.capabilities || {};
+      const lim = row.limit;
+      literouterLiveMeta[row.id] = {
+        plan: row.plan || row.minimum_tier || '',
+        free: Boolean(row.free),
+        credits: Number(row.credits ?? row.model_cost) || 0,
+        limit: (lim !== null && lim !== undefined && Number.isFinite(Number(lim))) ? Number(lim) : null,
+        context: Number(row.context_window) || 0,
+        maxOutput: Number(row.max_output_tokens) || 0,
+        input: Array.isArray(row.input_modalities) ? row.input_modalities.map(String) : null,
+        output: Array.isArray(row.output_modalities) ? row.output_modalities.map(String) : null,
+        tools: typeof caps.tools === 'boolean' ? caps.tools : null,
+        reasoning: typeof caps.reasoning === 'boolean' ? caps.reasoning : null,
+        type: row.type ? String(row.type) : '',
+        uncensored: typeof row.uncensored === 'boolean' ? row.uncensored : null,
+      };
+      loaded++;
+    }
+    if (loaded) log('INFO', `[literouter] loaded live tier/cost/cap metadata for ${loaded} model(s)`);
+  } catch (e) {
+    log('WARN', `[literouter] could not refresh /models metadata (falling back to legacy table): ${e.message}`);
+  }
+}
+async function refreshLiterouterBalance(force = false) {
+  if (!LITEROUTER_KEYS.length || literouterBalanceSyncInFlight) return;
+  if (!force && Date.now() - literouterBalanceLastSyncAt < 120 * 1000) return;
+  literouterBalanceSyncInFlight = true;
+  literouterBalanceLastSyncAt = Date.now();
+  try {
+    for (let i = 0; i < LITEROUTER_KEYS.length; i++) {
+      const envName = LITEROUTER_KEY_NAMES[i] || `LITEROUTER_KEY_${i + 1}`;
+      try {
+        const r = await axios.get('https://api.literouter.com/v1/balance', {
+          headers: { Authorization: `Bearer ${LITEROUTER_KEYS[i]}` }, timeout: 15000,
+        });
+        const d = r.data || {};
+        literouterLiveBalance[envName] = {
+          plan: d.plan || '',
+          verified: Boolean(d.verified),
+          spendable: Number(d.spendable ?? d.daily?.remaining ?? 0),
+          daily: d.daily ? { limit: Number(d.daily.limit) || 0, used: Number(d.daily.used) || 0, remaining: Number(d.daily.remaining) || 0, resetsAt: d.daily.resets_at || null } : null,
+          permanentCredit: Number(d.permanent_credit) || 0,
+          freeHourly: d.free?.hourly ? { limit: Number(d.free.hourly.limit) || 0, used: Number(d.free.hourly.used) || 0, remaining: Number(d.free.hourly.remaining) || 0, freesAt: d.free.hourly.frees_at || null } : null,
+          freeFourHour: d.free?.four_hour ? { limit: Number(d.free.four_hour.limit) || 0, used: Number(d.free.four_hour.used) || 0, remaining: Number(d.free.four_hour.remaining) || 0, freesAt: d.free.four_hour.frees_at || null } : null,
+          freePerModel: Array.isArray(d.free?.per_model) ? d.free.per_model.map(x => ({ model: x.model, limit: Number(x.daily_limit) || 0, used: Number(x.used_today) || 0, remaining: Number(x.remaining) || 0 })) : [],
+          keyFlags: d.key || null,
+          fetchedAt: new Date().toISOString(),
+        };
+        if (d.daily && Number.isFinite(Number(d.daily.used))) {
+          const u = literouterPremiumUsage(i);
+          u.count = Number(d.daily.used);
+        }
+      } catch (e) {
+        log('WARN', `[literouter] balance check failed for ${envName}: ${e.message}`);
+      }
+      if (i < LITEROUTER_KEYS.length - 1) await new Promise(res => setTimeout(res, 400));
+    }
+  } finally {
+    literouterBalanceSyncInFlight = false;
+  }
+}
 const modelsDevMeta = {}; // { "nvidia|z-ai/glm-5.3-flash": { context, maxOutput, input, output, tools, reasoning, type, desc } }
 const MODELS_DEV_PROVIDER_MAP = { nvidia: 'nvidia', groq: 'groq', google: 'google', openrouter: 'openrouter', amd: 'amd', zai: 'zai' };
 function lookupModelsDev(provider, model) {
@@ -382,10 +470,11 @@ function inferModelKind(entry) {
   if (!entry) return 'chat';
   if (typeof entry.kind === 'string' && MODEL_KIND_VALUES.has(entry.kind)) return entry.kind;
   const md = lookupModelsDev(entry.provider, entry.model);
+  const lr = entry.provider === 'literouter' ? (literouterLiveMeta[entry.model] || null) : null;
   const slug = String(entry.model || '').toLowerCase();
   const desc = String((md && md.desc) || '').toLowerCase();
-  const t = String((md && md.type) || '').toLowerCase();
-  const out = (entry.info && Array.isArray(entry.info.output) ? entry.info.output : (md && md.output) || (entry.provider === 'openrouter' && openrouterModelMeta[entry.model]?.output) || []).map(x => String(x).toLowerCase());
+  const t = String((lr && lr.type) || (md && md.type) || '').toLowerCase();
+  const out = (entry.info && Array.isArray(entry.info.output) ? entry.info.output : (lr && lr.output) || (md && md.output) || (entry.provider === 'openrouter' && openrouterModelMeta[entry.model]?.output) || []).map(x => String(x).toLowerCase());
   if (t === 'transcription' || /whisper/.test(slug)) return 'stt';
   if (t === 'speech' || /orpheus|playai-tts|-tts\b/.test(slug)) return 'tts';
   if (t === 'embedding' || /embed|nvclip|rerank/.test(slug)) return 'embedding';
@@ -3524,14 +3613,15 @@ function modelInfoFor(entry) {
   const num = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : null);
   const list = (v) => (Array.isArray(v) && v.length ? v.map(String) : null);
   const md = lookupModelsDev(first.provider, first.model);
+  const lr = first.provider === 'literouter' ? (literouterLiveMeta[first.model] || null) : null;
   const orm = first.provider === 'openrouter' ? (openrouterModelMeta[first.model] || null) : null;
   return {
-    context: num(info.context) || derivedCtx || num(md?.context) || num(orm?.contextLength),
-    maxOutput: num(info.maxOutput) || num(md?.maxOutput) || num(orm?.maxOut),
-    input: list(info.input) || list(md?.input) || list(orm?.input),
-    output: list(info.output) || list(md?.output) || list(orm?.output),
-    tools: typeof info.tools === 'boolean' ? info.tools : (first.tools === false ? false : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : true))),
-    reasoning: typeof info.reasoning === 'boolean' ? info.reasoning : (first.reasoningSchema ? true : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : false))),
+    context: num(info.context) || num(lr?.context) || derivedCtx || num(md?.context) || num(orm?.contextLength),
+    maxOutput: num(info.maxOutput) || num(lr?.maxOutput) || num(md?.maxOutput) || num(orm?.maxOut),
+    input: list(info.input) || list(lr?.input) || list(md?.input) || list(orm?.input),
+    output: list(info.output) || list(lr?.output) || list(md?.output) || list(orm?.output),
+    tools: typeof info.tools === 'boolean' ? info.tools : (first.tools === false ? false : (typeof lr?.tools === 'boolean' ? lr.tools : (typeof md?.tools === 'boolean' ? md.tools : (typeof orm?.tools === 'boolean' ? orm.tools : true)))),
+    reasoning: typeof info.reasoning === 'boolean' ? info.reasoning : (first.reasoningSchema ? true : (typeof lr?.reasoning === 'boolean' ? lr.reasoning : (typeof md?.reasoning === 'boolean' ? md.reasoning : (typeof orm?.reasoning === 'boolean' ? orm.reasoning : false)))),
   };
 }
 
@@ -4666,6 +4756,8 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     // One shared 50/day-per-key pool across every "premium" hop, separate
     // from the per-model buckets above.
     literouterPremiumPool: literouterPremiumSnapshot(),
+    literouterLiveMeta: filteredLiterouterLiveMeta(),
+    literouterLiveBalance,
     googleUsage: googleUsageSnapshot(),
     googleUseLog: googleUseLog.slice(-50).reverse(),
     googleCalibration: Object.fromEntries(Object.entries(googleCalibration).map(([m, c]) => [m, { requests: c.n, estimated: c.est, actual: c.actual, ratio: c.est ? +(c.actual / c.est).toFixed(3) : null }])),
@@ -5596,8 +5688,23 @@ function literouterFreeContextCap(pc) {
 //   unknown      — base model isn't in the hand-transcribed table at all
 function classifyLiterouterModel(id) {
   const { base, variants } = literouterBaseAndVariants(id);
+  const live = literouterLiveMeta[id] || null;
   const known = getLiterouterKnownModels()[base] || null;
   const extra = variants.filter(v => v !== 'free').join(':') || null;
+  if (live) {
+    const tier = live.free ? 'free' : (live.plan === 'basic' ? 'premium' : 'inaccessible');
+    return {
+      tier,
+      cost: live.credits > 0 ? live.credits : null,
+      uncensored: live.uncensored,
+      variant: extra,
+      context: live.context > 0 ? live.context : null,
+      tools: live.tools,
+      reasoning: live.reasoning,
+      limits: live.limit != null ? { rpd: live.limit } : null,
+    };
+  }
+  // Legacy fallback: hand-pasted table (kept for secret/unlisted models)
   if (variants.includes('free')) return { tier: 'free', cost: null, uncensored: known ? known.uncensored : null, variant: extra };
   if (known) return { tier: known.premiumBasic ? 'premium' : 'inaccessible', cost: known.premiumCost, uncensored: known.uncensored, variant: extra };
   return { tier: 'unknown', cost: null, uncensored: null, variant: extra };
@@ -5616,7 +5723,7 @@ function literouterKnownInfo(model) {
 // than treating it as a one-off Literouter thing.
 const PARTIAL_SYNC_NOTES = {
   crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.',
-  literouter: 'Literouter\'s /models list is confirmed complete for what your key can reach (their docs: "every model available to your key") — but it never exposes any of the three credit balances (free, premium pool, permanent premium beta), so dailyCap/premium-pool tracking here is still Q-Proxy\'s own estimate, not Literouter\'s real number.'
+  literouter: 'Literouter now returns live plan, credits, daily/rolling caps, and capabilities via /v1/models and /v1/balance. The hand-pasted table is kept only as a legacy fallback for secret/unlisted models or manual cap overrides.'
 };
 const PROVIDER_SUFFIX = {
   nvidia: 'nv',
@@ -6666,7 +6773,10 @@ async function bootstrapConfigAndStart() {
     refreshAmdPricing().catch(() => {});
     refreshOpenRouterMeta().catch(() => {});
     refreshModelsDevMeta().catch(() => {});
-    setInterval(() => { refreshModelsDevMeta().catch(() => {}); refreshOpenRouterMeta().catch(() => {}); }, 6 * 3600 * 1000).unref();
+    refreshLiterouterMeta().catch(() => {});
+    refreshLiterouterBalance(true).catch(() => {});
+    setInterval(() => { refreshModelsDevMeta().catch(() => {}); refreshOpenRouterMeta().catch(() => {}); refreshLiterouterMeta().catch(() => {}); }, 6 * 3600 * 1000).unref();
+    setInterval(() => { refreshLiterouterBalance(false).catch(() => {}); }, 2 * 60 * 1000).unref();
     refreshOpenRouterKeyQuotas(true).catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);

@@ -1898,9 +1898,10 @@
       flattenHops(entry).forEach((hop, i) => {
         const label = i === 0 ? id : `${id} → fallback (${hop.provider})`;
         if (hop.status === 'deprecated') {
-          const ver = hop.deprecatedVerified ? ' (verified)' : ' (unverified)';
-          const rsn = hop.deprecatedReason ? ` — ${hop.deprecatedReason}` : '';
-          add('deprecated', label, (hop.deprecatedOn ? `Deprecated effective ${fmtDate(hop.deprecatedOn)}` : 'Deprecated') + rsn + ver + '.');
+          if (!hop.deprecatedVerified) {
+            const rsn = hop.deprecatedReason ? ` — ${hop.deprecatedReason}` : '';
+            add('deprecated', label, (hop.deprecatedOn ? `Deprecated effective ${fmtDate(hop.deprecatedOn)}` : 'Deprecated') + rsn + ' (unverified).');
+          }
         } else if (hop.deprecatedOn) {
           const d = daysUntil(hop.deprecatedOn);
           if (d !== null && d <= 14) add('deprecating', label, d < 0 ? `Deprecation date (${fmtDate(hop.deprecatedOn)}) has passed.` : `Deprecates in ${d} day${d === 1 ? '' : 's'} (${fmtDate(hop.deprecatedOn)}).`);
@@ -2102,11 +2103,19 @@
     return hops.map((hop, i) => {
       const u = usageFor(usageIndex, hop.provider, hop.model);
       const usageStr = USER_MODE ? '' : u ? `${u.count} ok${u.errors ? ', ' + u.errors + ' err' : ''} · ${timeAgo(u.lastUsed)}` : 'no requests yet';
-      // "ran out" surfacing: a hop that has been skipped recently (rate
-      // limit, TPM budget, deprecated/inactive, transient failure — see
-      // trackSkip in server.js) shows a small warning badge with the
-      // reason and how long ago, right in the chain, not just in logs.
-      const skipBadge = (u && u.skips) ? `<span class="hop-skip-badge" title="${escapeHtml(u.lastSkipReason || '')} · ${u.skips} skip(s) total">⚠ ran out (${escapeHtml(u.lastSkipReason || 'skipped')}) · ${timeAgo(u.lastSkipAt)}</span>` : '';
+      // "ran out" surfacing: expire stale skip badges so a daily quota hit
+      // from a month ago doesn't stay etched on the card forever.
+      const skipBadge = (() => {
+        if (!u || !u.skips || !u.lastSkipAt) return '';
+        const skipTs = new Date(u.lastSkipAt).getTime();
+        const usedTs = u.lastUsed ? new Date(u.lastUsed).getTime() : 0;
+        if (!Number.isFinite(skipTs) || usedTs > skipTs) return '';
+        const reason = String(u.lastSkipReason || '');
+        const isHard = /NOT_FOUND|AUTH|PAID|401|403|404/i.test(reason);
+        const maxAgeMs = (isHard ? 7 : 1) * 24 * 3600 * 1000;
+        if (Date.now() - skipTs > maxAgeMs) return '';
+        return `<span class="hop-skip-badge" title="${escapeHtml(reason)} · ${u.skips} skip(s) total">⚠ ran out (${escapeHtml(reason || 'skipped')}) · ${timeAgo(u.lastSkipAt)}</span>`;
+      })();
       const hw = hopWarnFor(hop);
       // "limits changed" is about THIS hop's numbers: only show it on a hop that really differs from the table.
       const limitsDiffer = (hw && hw.table) ? Object.entries(hw.table).some(([f, v]) => f === 'dailyCap' ? (hop.dailyCap ?? null) !== v : (hop[f] != null && hop[f] !== v)) : true;

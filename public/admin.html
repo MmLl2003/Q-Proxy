@@ -3700,7 +3700,14 @@
     // selection / scroll position) when nothing has changed. Live THINK/REPLY
     // entries grow in place, so the total text length is part of the signature.
     const sig = `${currentLogDay}|${Boolean(res.hasMore)}|${q}|${res.logs.length}|${res.total}|${res.logs.length ? res.logs[res.logs.length - 1].ts : ''}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
-    if (!force && sig === lastLogSig) { syncLogEndState(); return; }
+    if (!force && sig === lastLogSig) {
+      const lv = $('#logs-view');
+      if (lv && lv.clientWidth > 0 && lv.querySelector('.log-line.lvl-PROMPT:not([data-clamp-ok]), .log-line.lvl-THINK:not([data-clamp-ok]), .log-line.lvl-REPLY:not([data-clamp-ok])')) {
+        syncSimpleFoldArrows(lv);
+      }
+      syncLogEndState();
+      return;
+    }
     lastLogSig = sig;
     if (!visibleLogs.length) {
       lastLogPrefixSig = '';
@@ -3773,7 +3780,7 @@
     syncLogEndState();
   }
   function syncSimpleFoldArrows(view) {
-    if (!view) return;
+    if (!view || view.clientWidth === 0) return;
     view.querySelectorAll('.log-line.lvl-INFO').forEach(row => {
       if (row.classList.contains('collapsed')) { row.classList.remove('no-fold'); return; }
       const msg = row.querySelector('.msg');
@@ -3785,10 +3792,12 @@
     view.querySelectorAll('.log-line.lvl-PROMPT, .log-line.lvl-THINK, .log-line.lvl-REPLY').forEach(row => {
       if (row.classList.contains('collapsed') || row.classList.contains('peek')) {
         row.classList.remove('clamped', 'clamp-open');
+        row.dataset.clampOk = '1';
         return;
       }
       const msg = row.querySelector('.msg'), foldEl = row.querySelector('.fold');
       if (!msg || !foldEl) return;
+      if (msg.scrollHeight === 0) return;
       const lvl = row.classList.contains('lvl-REPLY') ? 'REPLY' : (row.classList.contains('lvl-THINK') ? 'THINK' : 'PROMPT');
       const cap = LOG_CLAMP_PX[lvl], ek = 'e:' + foldEl.dataset.fold;
       row.classList.remove('clamped', 'clamp-open');
@@ -3799,7 +3808,18 @@
       } else {
         row.style.removeProperty('--clamp-h');
       }
+      row.dataset.clampOk = '1';
     });
+  }
+  if (typeof ResizeObserver === 'function') {
+    const _lvRo = new ResizeObserver(() => {
+      const lv = $('#logs-view');
+      if (lv && lv.clientWidth > 0 && lv.querySelector('.log-line.lvl-PROMPT:not([data-clamp-ok]), .log-line.lvl-THINK:not([data-clamp-ok]), .log-line.lvl-REPLY:not([data-clamp-ok])')) {
+        syncSimpleFoldArrows(lv);
+      }
+    });
+    const _lvInit = $('#logs-view');
+    if (_lvInit) _lvRo.observe(_lvInit);
   }
   let foldResizeRaf = 0;
   window.addEventListener('resize', () => {

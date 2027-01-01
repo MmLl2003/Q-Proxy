@@ -1404,6 +1404,7 @@
   let quickUsageTab = savedPrefs.quickTab === 'recent' ? 'recent' : 'used';
   const warnOpen = (savedPrefs.warnOpen && typeof savedPrefs.warnOpen === 'object') ? Object.assign({}, savedPrefs.warnOpen) : {};   // category key -> open?
   if (typeof savedPrefs.providerTab === 'string') providerTab = savedPrefs.providerTab;
+  let groupByProvider = typeof savedPrefs.groupByProvider === 'boolean' ? savedPrefs.groupByProvider : true;
   let reasoningSchemas = {};
   const syncState = {};
   // Which Literouter tier groups are expanded, remembered across re-renders
@@ -2820,11 +2821,18 @@
       return `<button type="button" class="provider-tab-btn ${providerTab === provider ? 'active' : ''}" data-provider-tab="${provider}">
         ${provider === '__all__' || provider === '__custom__' ? '' : providerBadge(provider)}${escapeHtml(label)} (${count})
       </button>`;
-    }).join('');
+    }).join('') + (providerTab === '__all__'
+      ? `<button type="button" class="cap-chip ${groupByProvider ? 'on' : ''}" id="toggle-group-provider" style="margin-left:auto;" title="Split the All tab by provider, or turn off for one flat list sorted across every provider">⊞ Group by provider</button>`
+      : '');
     $$('.provider-tab-btn').forEach(btn => btn.addEventListener('click', e => {
       providerTab = e.currentTarget.getAttribute('data-provider-tab') || providerTab;
       renderProviders(currentModels, buildUsageIndex(lastUsageList));
     }));
+    const grpBtn = $('#toggle-group-provider');
+    if (grpBtn) grpBtn.addEventListener('click', () => {
+      groupByProvider = !groupByProvider;
+      renderProviders(currentModels, buildUsageIndex(lastUsageList));
+    });
 
     renderProviderResetTimer(providerTab);
 
@@ -2846,6 +2854,16 @@
       return;
     }
     const isAllTab = providerTab === '__all__';
+    if (isAllTab && !groupByProvider) {
+      const items = sortModelItems(filtered);
+      $('#providers').innerHTML = `<div class="provider-group" data-provider="__all__">
+        <div class="provider-group-head"><span class="pname">All models <span style="color:var(--text-faint);font-weight:400;">(${items.length})</span></span></div>
+        <div class="model-cards">${items.map(item => renderModelCard(item)).join('')}</div>
+      </div>`;
+      bindModelCardEvents();
+      applyCardCaps();
+      return;
+    }
     const visibleProviders = isAllTab ? order.filter(p => (groups[p]?.length || 0) > 0) : [providerTab];
     $('#providers').innerHTML = visibleProviders.map(provider => {
       const items = sortModelItems(groups[provider] || []);
@@ -5919,6 +5937,7 @@
     return {
       quickTab: quickUsageTab,
       providerTab,
+      groupByProvider,
       warnOpen,
       logs: { levels: [...logLevels], order: logOrder, group: logGroup, auto: $('#log-auto-refresh').checked, usersOff: [...logUsersOff] },
       uaFocus: [...uaFocus],

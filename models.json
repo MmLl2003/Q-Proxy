@@ -281,7 +281,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v3.1-free-lr": {
@@ -298,7 +297,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4-flash-cheap-free-lr": {
@@ -307,7 +305,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4-flash-free-lr": {
@@ -316,7 +313,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "deepseek-v4.1-flash-1017-free-lr": {
@@ -360,7 +356,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "qwen3-next-80b-a3b-instruct-free-lr": {
@@ -393,7 +388,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "minimax-m3.1-flash-free-lr": {
@@ -411,7 +405,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "kimi-k2.6-cheap-free-lr": {
@@ -420,7 +413,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "llama-3.3-70b-instruct-free-lr": {
@@ -898,7 +890,6 @@
     "reasoningSchema": null,
     "reasoning": {},
     "status": "active",
-    "dailyCap": 100,
     "poolType": "renewable"
   },
   "starcoder2-15b-nv": {

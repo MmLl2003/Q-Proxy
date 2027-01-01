@@ -4002,9 +4002,33 @@
       if (!sel) {
         const foldEl = clampRow.querySelector('.fold');
         if (foldEl) {
+          const view = $('#logs-view');
+          const vr = view ? view.getBoundingClientRect() : null;
+          const rBefore = clampRow.getBoundingClientRect();
           const ek = 'e:' + foldEl.dataset.fold;
-          if (logFullBody.has(ek)) logFullBody.delete(ek); else logFullBody.add(ek);
-          syncSimpleFoldArrows($('#logs-view'));
+          const expanding = !logFullBody.has(ek);
+          if (expanding) {
+            const anchor = captureLogAnchor(view);
+            const prevTop = view ? view.scrollTop : 0;
+            logFullBody.add(ek);
+            clampRow.classList.remove('clamped');
+            clampRow.classList.add('clamp-open');
+            restoreLogAnchor(view, anchor, prevTop);
+          } else {
+            const wasAbove = vr && rBefore.top < vr.top;
+            const anchor = wasAbove ? null : captureLogAnchor(view);
+            const prevTop = view ? view.scrollTop : 0;
+            logFullBody.delete(ek);
+            clampRow.classList.remove('clamp-open');
+            clampRow.classList.add('clamped');
+            if (wasAbove && view) {
+              const absTop = clampRow.getBoundingClientRect().top - vr.top + view.scrollTop;
+              view.scrollTop = Math.max(0, absTop - 8);
+            } else {
+              restoreLogAnchor(view, anchor, prevTop);
+            }
+          }
+          syncLogEndState();
           return;
         }
       }

@@ -3637,7 +3637,7 @@
     const view = $('#logs-view'), endBtn = $('#log-jump-end'), pill = $('#log-live-pill'), cb = $('#log-auto-refresh');
     if (!view) return;
     const atEnd = view.scrollHeight <= view.clientHeight + 4
-      || (logOrder === 'asc' ? (view.scrollHeight - view.scrollTop - view.clientHeight <= 24) : (view.scrollTop <= 24));
+      || (logOrder === 'asc' ? (view.scrollHeight - view.scrollTop - view.clientHeight <= 8) : (view.scrollTop <= 8));
     if (endBtn) endBtn.classList.toggle('at-end', atEnd);
     if (pill) {
       const autoOn = cb ? cb.checked : true;
@@ -3656,6 +3656,27 @@
       || (l.user && String(l.user).toLowerCase().includes(s))
       || (l.rid && String(l.rid).toLowerCase().includes(s))
       || (l.level && String(l.level).toLowerCase().includes(s));
+  }
+  function captureLogAnchor(view) {
+    if (!view) return null;
+    const vr = view.getBoundingClientRect();
+    const candidates = view.querySelectorAll('[data-gid], [data-fold]');
+    for (const el of candidates) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > vr.top + 2 && r.top < vr.bottom) {
+        const attr = el.hasAttribute('data-gid') ? 'data-gid' : 'data-fold';
+        return { attr, val: el.getAttribute(attr), top: r.top - vr.top };
+      }
+    }
+    return null;
+  }
+  function restoreLogAnchor(view, anchor) {
+    if (!view || !anchor) return;
+    const el = view.querySelector(`[${anchor.attr}="${CSS.escape(anchor.val)}"]`);
+    if (!el) return;
+    const vr = view.getBoundingClientRect();
+    const delta = (el.getBoundingClientRect().top - vr.top) - anchor.top;
+    if (Math.abs(delta) > 0.5) view.scrollTop += delta;
   }
   function renderLogs(res, force, keepScroll) {
     lastLogRes = res;
@@ -3680,10 +3701,14 @@
       return;
     }
     const view = $('#logs-view');
-    // Only force-scroll if the viewer was already at (or near) the end where new
-    // lines appear (bottom when oldest-first, top when newest-first) — if someone's
-    // scrolled away to read older entries, an auto-refresh shouldn't yank them.
-    const wasNearBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 40;
+    // Only force-scroll when the viewer is at the VERY end (<= 8px) where new
+    // lines appear — if they're even slightly scrolled up to read, stay put
+    // and anchor their visible row so live printing above never shifts it.
+    const atVeryBottom = view.scrollHeight - view.scrollTop - view.clientHeight <= 8;
+    const atVeryTop = view.scrollTop <= 8;
+    const followEnd = !keepScroll && (logOrder === 'asc' ? atVeryBottom : atVeryTop);
+    const scrollAnchor = followEnd ? null : captureLogAnchor(view);
+    const prevScrollTop = view.scrollTop;
     {
       const keys = [];
       if (logGroup) { const seen = new Set(); for (const l of visibleLogs) if (l.rid && !seen.has(l.rid)) { seen.add(l.rid); keys.push('g:' + l.rid); } }
@@ -3704,7 +3729,7 @@
         syncSimpleFoldArrows(view);
         lastLogPrefixSig = `${res.logs.length}|${res.logs[res.logs.length - 1].ts}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
         lastLogCount = res.logs.length;
-        if (!keepScroll && wasNearBottom) view.scrollTop = view.scrollHeight;
+        if (followEnd) view.scrollTop = view.scrollHeight;
         syncLogEndState();
         return;
       }
@@ -3729,8 +3754,13 @@
     syncSimpleFoldArrows(view);
     lastLogPrefixSig = `${res.logs.length}|${res.logs[res.logs.length - 1].ts}|${res.logs.reduce((n, l) => n + (l.msg ? l.msg.length : 0), 0)}`;
     lastLogCount = res.logs.length;
-    if (!keepScroll && logOrder === 'asc' && wasNearBottom) view.scrollTop = view.scrollHeight;
-    if (!keepScroll && logOrder === 'desc' && view.scrollTop < 40) view.scrollTop = 0;
+    if (followEnd) {
+      view.scrollTop = logOrder === 'asc' ? view.scrollHeight : 0;
+    } else if (scrollAnchor) {
+      restoreLogAnchor(view, scrollAnchor);
+    } else {
+      view.scrollTop = prevScrollTop;
+    }
     syncLogEndState();
   }
   function syncSimpleFoldArrows(view) {

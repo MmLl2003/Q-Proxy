@@ -5647,7 +5647,7 @@ app.delete('/admin/api/presets/:key', requireAdmin, async (req, res) => {
 // that would have caught the glm-5.2 deprecation, and the way to
 // confirm whether kimi-k3 is actually live, days ahead of time.
 // ============================================================
-const SYNCABLE_PROVIDERS = new Set(['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm']);
+const SYNCABLE_PROVIDERS = new Set(['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm', 'meganova', 'deepseek']);
 
 // Snapshot of Literouter's account dashboard (Sep 2026) — the free-tier
 // list's own daily caps, and the Premium Basic list: specifically the
@@ -6226,7 +6226,7 @@ function qproxyModelsFor(provider) {
 // The exact call behind "Check <provider> for updates", for testing it by hand. Without ?send=1 it only describes the call
 // (URL + a curl line with a placeholder key). With ?send=1 it makes the call from the server (the real key never leaves
 // the server and is not echoed) and returns the provider's raw answer.
-const SYNC_KEY_HINT = { nvidia: 'YOUR_NVIDIA_KEY', zai: 'YOUR_ZAI_API_KEY', google: 'YOUR_GOOGLE_KEY', openrouter: 'YOUR_OPENROUTER_KEY', literouter: 'YOUR_LITEROUTER_KEY', groq: 'YOUR_GROQ_API_KEY', amd: 'YOUR_RADEON_API_KEY', crowllm: 'YOUR_CROWLLM_API_KEY' };
+const SYNC_KEY_HINT = { nvidia: 'YOUR_NVIDIA_KEY', zai: 'YOUR_ZAI_API_KEY', google: 'YOUR_GOOGLE_KEY', openrouter: 'YOUR_OPENROUTER_KEY', literouter: 'YOUR_LITEROUTER_KEY', groq: 'YOUR_GROQ_API_KEY', amd: 'YOUR_RADEON_API_KEY', crowllm: 'YOUR_CROWLLM_API_KEY', meganova: 'YOUR_MEGANOVA_KEY', deepseek: 'YOUR_DEEPSEEK_KEY' };
 app.get('/admin/api/sync/:provider/raw', requireAdmin, async (req, res) => {
   const provider = req.params.provider;
   if (!SYNCABLE_PROVIDERS.has(provider)) return res.status(400).json({ error: { message: `No live catalog check for "${provider}".`, type: 'invalid_request_error', code: 400 } });
@@ -6339,6 +6339,24 @@ async function buildSyncReport(provider, opts) {
       const freeIds = new Set(((PROVIDER_LIMITS.zai && PROVIDER_LIMITS.zai.freeModels) || []).map(x => x.toLowerCase()));
       for (const id of newlyAvailable) modelInfo[id] = { tier: freeIds.has(id.toLowerCase()) ? 'free' : 'paid', cost: null, uncensored: null };
       newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
+    } else if (provider === 'meganova') {
+      for (const id of newlyAvailable) {
+        const raw = rawById.get(id) || {};
+        const pr = raw.pricing || {};
+        const zeroPrice = ['prompt', 'completion', 'request', 'image', 'web_search', 'internal_reasoning'].every(k => Number(pr[k] || 0) === 0);
+        const freeTag = Array.isArray(raw.tags) && raw.tags.includes('free');
+        modelInfo[id] = {
+          tier: (zeroPrice && freeTag) ? 'free' : 'paid',
+          cost: null,
+          uncensored: raw.top_provider?.is_moderated === false ? true : null,
+          context: Number(raw.context_length) > 0 ? Number(raw.context_length) : null,
+          tools: typeof raw.capabilities?.function_calling === 'boolean' ? raw.capabilities.function_calling : null,
+        };
+      }
+      newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
+    } else if (provider === 'deepseek') {
+      for (const id of newlyAvailable) modelInfo[id] = { tier: 'paid', cost: null, uncensored: null };
+      newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
     } else {
       for (const id of newlyAvailable) modelInfo[id] = { tier: 'unknown', cost: null, uncensored: null };
     }
@@ -6378,7 +6396,7 @@ app.get('/admin/api/all-models', requireAdmin, async (req, res) => {
       const r = await buildSyncReport(provider, { readOnly: true });
       const info = (id) => (r.modelInfo && r.modelInfo[id]) || { tier: 'unknown' };
       return { provider, ok: true, liveCount: r.liveCount, linked: r.linked, noLongerListed: r.noLongerListed,
-        notLinked: r.newlyAvailable.map(id => { const i = info(id); return { id, tier: i.tier || 'unknown', paid: PAID_TIERS.has(i.tier), cost: i.cost == null ? null : i.cost, uncensored: i.uncensored == null ? null : i.uncensored }; }) };
+        notLinked: r.newlyAvailable.map(id => { const i = info(id); return { id, tier: i.tier || 'unknown', plan: i.plan || null, paid: PAID_TIERS.has(i.tier), cost: i.cost == null ? null : i.cost, context: i.context || null, tools: i.tools == null ? null : i.tools, uncensored: i.uncensored == null ? null : i.uncensored }; }) };
     } catch (e) {
       return { provider, ok: false, error: syncFailMessage(provider, e), linked: mine.slugs, notLinked: [], noLongerListed: [] };
     }

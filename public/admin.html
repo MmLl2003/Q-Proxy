@@ -1082,7 +1082,7 @@
   <section class="admin-only" id="tools-section" data-collapse="catalog">
     <div class="section-head"><h2>Catalog, limits &amp; model cards</h2><span class="count">tools you open when you need them</span></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;">
-      <button type="button" class="btn-secondary" id="tool-allmodels-btn">📚 All provider models</button>
+      <button type="button" class="btn-secondary" id="tool-allmodels-btn" title="Every unlinked model across all providers that is free (or Literouter Basic) and usable right now">📚 Ready to add (all free)</button>
       <button type="button" class="btn-secondary" id="tool-limits-btn">✏️ Edit Google / Literouter limits</button>
       <button type="button" class="btn-secondary" id="tool-cards-btn">📄 Model cards</button>
       <button type="button" class="btn-secondary" id="tool-gpaste-btn" title="Paste the AI Studio rate-limit table: no restart, no file to push">📋 Paste Google table</button>
@@ -6207,7 +6207,7 @@
   // ---------- Tools: all provider models / limits by hand / model cards ----------
   (function () {
     const PAID_NOTE = 'costs money or this plan cannot reach it';
-    const TIER_LABEL = { free: 'free', premium: 'premium pool', inaccessible: 'not reachable on this plan', paid: 'paid', paidonly: 'paid only', generous: 'generous free', thin: 'thin free', unknown: 'no tier info' };
+    const TIER_LABEL = { free: 'free', premium: 'basic', inaccessible: 'not reachable on this plan', paid: 'paid', paidonly: 'paid only', generous: 'generous free', thin: 'thin free', unknown: 'no tier info' };
     const open = (id) => { ['tool-allmodels', 'tool-limits', 'tool-cards', 'tool-lpaste'].forEach(x => { if (x !== id) $('#' + x).hidden = true; }); const el = $('#' + id); el.hidden = !el.hidden; return !el.hidden; };
 
     // 1) every provider's models: linked vs not linked
@@ -6226,7 +6226,7 @@
         const label = PROVIDER_LABELS[p.provider] || p.provider;
         const err = !p.ok ? `<div class="sync-result-note" style="color:var(--broken);">${escapeHtml(p.error || 'could not be read')}</div>` : (p.noLiveList ? '<div class="sync-result-note">This provider has no live model list, so only your linked models are shown.</div>' : '');
         const linkedHtml = linked.length ? `<details class="sync-tier"><summary>Already linked <span class="sync-tier-count">${linked.length}</span></summary><div class="am-list">${linked.map(i => `<div>${escapeHtml(i)}</div>`).join('')}</div></details>` : '';
-        const notHtml = not.length ? `<details class="sync-tier"><summary>Not linked <span class="sync-tier-count">${not.length}</span></summary><div class="am-list">${not.map(m => `<div>${escapeHtml(m.id)}<span class="tier-chip${m.paid ? ' paid' : ''}" title="${m.paid ? PAID_NOTE : ''}">${escapeHtml(TIER_LABEL[m.tier] || m.tier)}${m.cost != null ? ' · cost ' + escapeHtml(String(m.cost)) : ''}</span></div>`).join('')}</div></details>` : '';
+        const notHtml = not.length ? `<details class="sync-tier"><summary>Not linked <span class="sync-tier-count">${not.length}</span></summary><div class="am-list">${not.map(m => `<div>${escapeHtml(m.id)}<span class="tier-chip${m.paid ? ' paid' : ''}" title="${m.paid ? PAID_NOTE : ''}">${escapeHtml(TIER_LABEL[m.tier] || m.tier)}${m.cost != null ? ' · cost ' + escapeHtml(String(m.cost)) : ''}${m.context ? ' · ' + (m.context >= 1e6 ? +(m.context / 1e6).toFixed(1) + 'M' : Math.round(m.context / 1000) + 'K') + ' ctx' : ''}${m.tools === true ? ' · tools' : ''}</span></div>`).join('')}</div></details>` : '';
         return `<div style="margin:8px 0;"><b>${escapeHtml(label)}</b>${p.ok ? `<span class="sync-result-note"> ${p.liveCount != null ? p.liveCount + ' listed' : ''}</span>` : ''}${err}${linkedHtml}${notHtml}</div>`;
       }).join('');
       box.innerHTML = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;">

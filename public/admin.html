@@ -3435,7 +3435,7 @@
     const userBadge = l.user ? `<span class="ubadge" style="--uh:${userHue(l.user)}" title="User: ${escapeHtml(l.user)}">${escapeHtml(l.user)}</span>` : '';
     const mdBtn = LOG_MD.has(l.level) && !isCollapsed ? `<button type="button" class="mdbtn${mdOn ? ' on' : ''}" data-md="${escapeHtml(key)}" title="${mdOn ? 'Showing as markdown — click for the raw text' : 'Show this block as markdown: *action*, **bold**, &quot;speech&quot;, lists, code'}">MD</button>` : '';
     const cpBtn = LOG_MD.has(l.level) && !isCollapsed ? `<button type="button" class="cpbtn" data-cp="${escapeHtml(key)}" title="Copy raw block text">Copy</button>` : '';
-    return `<div class="log-line lvl-${escapeHtml(l.level)}${isCollapsed ? ' collapsed' : ''}${isPeek ? ' peek' : ''}" data-sec="${sectioned ? '1' : ''}"${rbandAttr}><span class="ts" title="${escapeHtml(l.ts)} (UTC)">${escapeHtml(fmtLogTs(l.ts))}</span>${foldable ? `<span class="fold caret"${fa} title="${isPeek ? 'Older entry: showing a preview. Click to open it' : 'Fold / unfold'}">${isCollapsed || isPeek ? '▸' : '▾'}</span>` : ''}<span class="lvl${foldable ? ' foldlbl' : ''}"${fa}${foldable ? ' title="Fold / unfold"' : ''}>${escapeHtml(l.level)}</span>${l.rid ? `<span class="rid" data-rid="${escapeHtml(l.rid)}" title="Show only this request">#${escapeHtml(l.rid)}</span>` : ''}${userBadge}${mdBtn}${cpBtn}<span class="msg">${body}</span></div>`;
+    return `<div class="log-line lvl-${escapeHtml(l.level)}${isCollapsed ? ' collapsed' : ''}${isPeek ? ' peek' : ''}" data-lk="${escapeHtml(key)}" data-sec="${sectioned ? '1' : ''}"${rbandAttr}><span class="ts" title="${escapeHtml(l.ts)} (UTC)">${escapeHtml(fmtLogTs(l.ts))}</span>${foldable ? `<span class="fold caret"${fa} title="${isPeek ? 'Older entry: showing a preview. Click to open it' : 'Fold / unfold'}">${isCollapsed || isPeek ? '▸' : '▾'}</span>` : ''}<span class="lvl${foldable ? ' foldlbl' : ''}"${fa}${foldable ? ' title="Fold / unfold"' : ''}>${escapeHtml(l.level)}</span>${l.rid ? `<span class="rid" data-rid="${escapeHtml(l.rid)}" title="Show only this request">#${escapeHtml(l.rid)}</span>` : ''}${userBadge}${mdBtn}${cpBtn}<span class="msg">${body}</span></div>`;
   }
   const WAIT_TICK_RE = /⏳\s*still waiting for\s+(.+?)\s+to start answering\s+[—-]\s+(.+?)\s+and no output yet/;
   const KEEP_ALIVE_RE = /sending keep-alive pings to the client/;
@@ -3660,23 +3660,30 @@
   function captureLogAnchor(view) {
     if (!view) return null;
     const vr = view.getBoundingClientRect();
-    const candidates = view.querySelectorAll('[data-gid], [data-fold]');
+    const candidates = view.querySelectorAll('.log-line[data-lk], .log-group-head[data-gid]');
     for (const el of candidates) {
       const r = el.getBoundingClientRect();
+      // Matches the row whose body is currently crossing the top of the viewport
+      // — including when scrolled deep inside a giant THINK/REPLY block (r.top < vr.top).
       if (r.bottom > vr.top + 2 && r.top < vr.bottom) {
-        const attr = el.hasAttribute('data-gid') ? 'data-gid' : 'data-fold';
-        return { attr, val: el.getAttribute(attr), top: r.top - vr.top };
+        const attr = el.hasAttribute('data-lk') ? 'data-lk' : 'data-gid';
+        return { attr, val: el.getAttribute(attr), relTop: r.top - vr.top };
       }
     }
     return null;
   }
-  function restoreLogAnchor(view, anchor) {
-    if (!view || !anchor) return;
-    const el = view.querySelector(`[${anchor.attr}="${CSS.escape(anchor.val)}"]`);
-    if (!el) return;
-    const vr = view.getBoundingClientRect();
-    const delta = (el.getBoundingClientRect().top - vr.top) - anchor.top;
-    if (Math.abs(delta) > 0.5) view.scrollTop += delta;
+  function restoreLogAnchor(view, anchor, fallbackTop) {
+    if (!view) return;
+    if (anchor) {
+      const el = view.querySelector(`[${anchor.attr}="${CSS.escape(anchor.val)}"]`);
+      if (el) {
+        const vr = view.getBoundingClientRect();
+        const elAbsTop = el.getBoundingClientRect().top - vr.top + view.scrollTop;
+        view.scrollTop = Math.max(0, elAbsTop - anchor.relTop);
+        return;
+      }
+    }
+    view.scrollTop = fallbackTop;
   }
   function renderLogs(res, force, keepScroll) {
     lastLogRes = res;
@@ -3756,10 +3763,8 @@
     lastLogCount = res.logs.length;
     if (followEnd) {
       view.scrollTop = logOrder === 'asc' ? view.scrollHeight : 0;
-    } else if (scrollAnchor) {
-      restoreLogAnchor(view, scrollAnchor);
     } else {
-      view.scrollTop = prevScrollTop;
+      restoreLogAnchor(view, scrollAnchor, prevScrollTop);
     }
     syncLogEndState();
   }

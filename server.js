@@ -5716,6 +5716,7 @@ function classifyLiterouterModel(id) {
     const tier = live.free ? 'free' : (live.plan === 'basic' ? 'premium' : 'inaccessible');
     return {
       tier,
+      plan: live.plan || '',
       cost: live.credits > 0 ? live.credits : null,
       uncensored: live.uncensored,
       variant: extra,

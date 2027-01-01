@@ -1412,14 +1412,16 @@
   // (the sync panel is rebuilt on every click/scan). Keys: "provider:tier".
   const syncTierOpen = {};
   const SYNC_TIER_META = {
-    free:    { title: 'Free', hint: ':free models — each has its own daily budget', open: true },
-    premium: { title: 'Premium Basic', hint: 'spend the shared premium-credits pool', open: true },
-    // Everything that is neither Free nor Premium Basic lives in one collapsed
-    // group with two nested collapsibles inside it (replaces the old
-    // "N more hidden" note — nothing is hidden any more).
-    other:   { title: 'Not Free / Premium Basic', hint: 'not usable on your plan, or not in the tables', open: false },
-    inaccessible: { title: 'Not reachable on your plan', hint: 'needs a higher paid tier', open: false },
-    unknown: { title: 'Unverified', hint: 'not in the Premium Basic table — may or may not be reachable', open: false }
+    free:    { title: 'Free', hint: ':free models — rolling 200/hr · 600/4h (+ daily cap if listed)', open: true },
+    premium: { title: 'Basic', hint: 'spend your shared daily pool', open: true },
+    other:   { title: 'Premium', hint: 'higher paid plans — ordered lowest to highest tier', open: false },
+    standard: { title: 'Standard', hint: 'requires Standard plan', open: false },
+    plus:     { title: 'Plus', hint: 'requires Plus plan', open: false },
+    pro:      { title: 'Pro', hint: 'requires Pro plan', open: false },
+    elite:    { title: 'Elite', hint: 'requires Elite plan', open: false },
+    ultimate: { title: 'Ultimate', hint: 'requires Ultimate plan', open: false },
+    inaccessible: { title: 'Other paid tiers', hint: 'needs a higher paid plan', open: false },
+    unknown: { title: 'Other / unlisted', hint: 'no plan returned or not in live /models', open: false }
   };
   document.addEventListener('toggle', (e) => {
     const d = e.target;
@@ -2606,9 +2608,31 @@
       if (pt) {
         addRows = pt.order.filter(t => groups[t].length).map(t => tierBlock(t, itemsBlock(t))).join('');
       } else {
+        const LR_PREMIUM_ORDER = ['standard', 'plus', 'pro', 'elite', 'ultimate', 'inaccessible', 'unknown'];
+        const premBuckets = Object.fromEntries(LR_PREMIUM_ORDER.map(k => [k, []]));
         const up = ['free', 'premium'].filter(t => groups[t].length).map(t => tierBlock(t, itemsBlock(t))).join('');
-        const nested = ['inaccessible', 'unknown'].filter(t => groups[t].length).map(t => tierBlock(t, itemsBlock(t))).join('');
-        addRows = up + (nested ? tierBlock('other', `<div style="margin-left:10px;">${nested}</div>`) : '');
+        [...groups.inaccessible, ...groups.unknown].forEach(m => {
+          const info = (r.modelInfo && r.modelInfo[m]) || {};
+          const pl = String(info.plan || '').toLowerCase();
+          if (premBuckets[pl]) premBuckets[pl].push(m);
+          else if (info.tier === 'inaccessible') premBuckets.inaccessible.push(m);
+          else premBuckets.unknown.push(m);
+        });
+        const premTotal = LR_PREMIUM_ORDER.reduce((s, k) => s + premBuckets[k].length, 0);
+        const nested = LR_PREMIUM_ORDER.filter(k => premBuckets[k].length).map(k => {
+          const meta = SYNC_TIER_META[k] || { title: k, hint: '', open: false };
+          const key = `${provider}:${k}`;
+          const isOpen = syncTierOpen[key] !== undefined ? syncTierOpen[key] : meta.open;
+          return `<details class="sync-tier" data-sync-tier="${key}"${isOpen ? ' open' : ''}>
+            <summary>${escapeHtml(meta.title)} <span class="sync-tier-count">${premBuckets[k].length}</span><span class="sync-tier-hint">${escapeHtml(meta.hint)}</span></summary>
+            <div class="sync-items">${premBuckets[k].map(renderItem).join('')}</div>
+          </details>`;
+        }).join('');
+        const premOpen = syncTierOpen[`${provider}:other`] !== undefined ? syncTierOpen[`${provider}:other`] : false;
+        addRows = up + (premTotal ? `<details class="sync-tier" data-sync-tier="${provider}:other"${premOpen ? ' open' : ''}>
+          <summary>${escapeHtml(SYNC_TIER_META.other.title)} <span class="sync-tier-count">${premTotal}</span><span class="sync-tier-hint">${escapeHtml(SYNC_TIER_META.other.hint)}</span></summary>
+          <div style="margin-left:10px;">${nested}</div>
+        </details>` : '');
       }
     } else {
       addRows = `<div class="sync-items">${r.newlyAvailable.map(renderItem).join('')}</div>`;

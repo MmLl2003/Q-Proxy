@@ -5744,8 +5744,7 @@ function literouterKnownInfo(model) {
 // whenever a new provider turns out to have the same kind of gap, rather
 // than treating it as a one-off Literouter thing.
 const PARTIAL_SYNC_NOTES = {
-  crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.',
-  literouter: 'Literouter now returns live plan, credits, daily/rolling caps, and capabilities via /v1/models and /v1/balance. The hand-pasted table is kept only as a legacy fallback for secret/unlisted models or manual cap overrides.'
+  crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.'
 };
 const PROVIDER_SUFFIX = {
   nvidia: 'nv',
@@ -6246,7 +6245,8 @@ async function buildSyncReport(provider, opts) {
     // Opening the panel is also a fresh catalog check: flag configured hops the provider dropped.
     if (!(opts && opts.readOnly)) applyCatalogWarnings(provider, catalogDriftFor(provider, liveSet));
     const noLongerListedKinds = Object.fromEntries(noLongerListed.map(id => { const w = hopWarnings[hopWarnKey(provider, id)]; return [id, { kind: w ? w.kind : 'gone', instead: w && w.instead || null }]; }));
-    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => configuredCanon.has(i)), newlyAvailable, noLongerListed, modelInfo, limitsMeta: limitsMeta(provider), partialNote: PARTIAL_SYNC_NOTES[provider] || null,
+    const lrHasLive = provider === 'literouter' && Object.keys(literouterLiveMeta).length > 0;
+    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => configuredCanon.has(i)), newlyAvailable, noLongerListed, modelInfo, limitsMeta: lrHasLive ? null : limitsMeta(provider), partialNote: PARTIAL_SYNC_NOTES[provider] || null,
       tierNotes: tierNotesFor(provider), noLongerListedKinds });
   }
 }

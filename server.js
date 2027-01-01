@@ -3615,8 +3615,17 @@ function modelInfoFor(entry) {
   const md = lookupModelsDev(first.provider, first.model);
   const lr = first.provider === 'literouter' ? (literouterLiveMeta[first.model] || null) : null;
   const orm = first.provider === 'openrouter' ? (openrouterModelMeta[first.model] || null) : null;
+  const lrSlug = first.provider === 'literouter' ? String(first.model || '') : '';
+  const lrTrimCap = (() => {
+    if (!lrSlug || /:full-context\b|:payg\b/.test(lrSlug)) return null;
+    const wm = lrSlug.match(/:(\d+)k-context\b/i);
+    if (wm) return Number(wm[1]) * 1000;
+    if (/:free\b/.test(lrSlug)) return 15000;
+    return null;
+  })();
+  const rawCtx = num(info.context) || (lrTrimCap ? Math.min(lrTrimCap, num(lr?.context) || lrTrimCap) : (num(lr?.context) || derivedCtx || num(md?.context) || num(orm?.contextLength)));
   return {
-    context: num(info.context) || num(lr?.context) || derivedCtx || num(md?.context) || num(orm?.contextLength),
+    context: rawCtx,
     maxOutput: num(info.maxOutput) || num(lr?.maxOutput) || num(md?.maxOutput) || num(orm?.maxOut),
     input: list(info.input) || list(lr?.input) || list(md?.input) || list(orm?.input),
     output: list(info.output) || list(lr?.output) || list(md?.output) || list(orm?.output),

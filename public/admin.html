@@ -2661,6 +2661,14 @@
   }
   function modelContextLine(entry) {
     const c = modelCapsClient(entry);
+    const slug = String(entry.model || '');
+    if (entry.provider === 'literouter') {
+      const hasFull = /:full-context\b|:payg\b/.test(slug);
+      const winM = slug.match(/:(\d+)k-context\b/i);
+      if (winM) return `${(Number(winM[1]) * 1000).toLocaleString()} tokens (window tag${c.context ? ` · model: ${Number(c.context).toLocaleString()}` : ''})`;
+      if (!hasFull && /:free\b/.test(slug)) return `15,000 input cap (trimmed${c.context ? ` · model: ${Number(c.context).toLocaleString()}` : ''})`;
+      if (!hasFull && !/:free\b/.test(slug)) return `5,000 default (trimmed slider${c.context ? ` · model: ${Number(c.context).toLocaleString()}` : ''})`;
+    }
     if (!c.context) return '';
     return Number(c.context).toLocaleString() + ' tokens' + (c.maxOutput ? ` (max out ${Number(c.maxOutput).toLocaleString()})` : '');
   }

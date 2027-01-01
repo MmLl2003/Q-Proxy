@@ -2548,7 +2548,7 @@
     if (state.error) return `<div class="sync-result" data-sync-result="${provider}">Sync failed: ${escapeHtml(state.error)}</div>`;
     const r = state.data;
     if (!r) return '';
-    const grouped = ['literouter', 'openrouter', 'google', 'zai'].includes(provider);
+    const grouped = ['literouter', 'openrouter', 'google', 'zai', 'meganova', 'crowllm'].includes(provider);
     const renderItem = (m) => {
       const st = syncDetectState[syncDetectKey(provider, m)] || {};
       const scanned = st.result && st.result.ok;
@@ -2600,6 +2600,12 @@
         zai: { order: ['free', 'paid'], meta: {
           free: { title: 'Free', hint: "free on Z.ai's pricing page", open: true },
           paid: { title: 'Paid', hint: "not on Z.ai's free list", open: false } } },
+        meganova: { order: ['free', 'paid'], meta: {
+          free: { title: 'Free', hint: '$0 pricing + free tag — some may be tier-locked or non-chat', open: true },
+          paid: { title: 'Paid', hint: 'spends MegaNova credits (or not tagged free)', open: false } } },
+        crowllm: { order: ['free', 'paid'], meta: {
+          free: { title: 'Free', hint: 'verified $0 on live /api/pricing', open: true },
+          paid: { title: 'Paid', hint: 'spends your CrowLLM wallet — includes paid :free traps', open: false } } },
         google: { order: ['generous', 'thin', 'paidonly', 'unknown'], meta: {
           generous: { title: 'Free · generous', hint: `${tn.generousRpd || 500}+ requests/day`, open: true },
           thin: { title: 'Free · thin ice', hint: `under ${tn.generousRpd || 500} requests/day — you will hit the wall`, open: true },

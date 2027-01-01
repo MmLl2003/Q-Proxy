@@ -688,36 +688,6 @@
     "status": "active",
     "poolType": "renewable"
   },
-  "google-lyria-3-clip-preview-or": {
-    "model": "google/lyria-3-clip-preview",
-    "provider": "openrouter",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "active",
-    "notes": "Music/audio model — PAID ($0.04/request on OpenRouter; NOT free).",
-    "info": {
-      "input": [
-        "text"
-      ],
-      "output": [
-        "audio"
-      ],
-      "tools": false,
-      "reasoning": false
-    },
-    "poolType": "paid",
-    "kind": "music"
-  },
-  "google-lyria-3-pro-preview-or": {
-    "model": "google/lyria-3-pro-preview",
-    "provider": "openrouter",
-    "reasoningSchema": null,
-    "reasoning": {},
-    "status": "active",
-    "notes": "Music/audio model — PAID ($0.08/request on OpenRouter; NOT free).",
-    "poolType": "paid",
-    "kind": "music"
-  },
   "liquid-lfm-3-1.7b-free-or": {
     "model": "liquid/lfm-3-1.7b:free",
     "provider": "openrouter",

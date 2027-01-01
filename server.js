@@ -5930,12 +5930,15 @@ function buildSuggestedModelId(provider, model) {
 //   paid : everything else — it spends credits. Includes routers whose price varies (-1)
 //          and models with no price listed; the Admin panel keeps this group collapsed.
 function classifyOpenRouterModel(m) {
+  const pr = m.pricing || {};
   const perM = (v) => { const n = Number(v); return (v === undefined || v === null || v === '' || !Number.isFinite(n)) ? NaN : Math.round(n * 1e6 * 1e6) / 1e6; };
-  const input = perM(m.pricing && m.pricing.prompt), output = perM(m.pricing && m.pricing.completion);
-  const free = String(m.id).endsWith(':free') || (input === 0 && output === 0);
+  const input = perM(pr.prompt), output = perM(pr.completion);
+  const reqFee = Number(pr.request) || 0;
+  const anyExtraFee = ['request', 'image', 'audio', 'web_search'].some(k => Number(pr[k]) > 0);
+  const free = !anyExtraFee && (String(m.id).endsWith(':free') || (input === 0 && output === 0));
   const sp = Array.isArray(m.supported_parameters) ? m.supported_parameters : null;
   return { tier: free ? 'free' : 'paid', cost: null, uncensored: null,
-    price: free ? null : { in: input >= 0 ? input : null, out: output >= 0 ? output : null },
+    price: free ? null : { in: input >= 0 ? input : null, out: output >= 0 ? output : null, ...(reqFee > 0 ? { req: reqFee } : {}) },
     context: Number(m.context_length) > 0 ? Number(m.context_length) : null,
     tools: sp ? sp.includes('tools') : null, reasoning: sp ? sp.includes('reasoning') : null };
 }

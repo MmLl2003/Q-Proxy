@@ -2508,9 +2508,10 @@
           if (L.noFreeAccess) bits.push('0 / 0 / 0 on free tier');
           else bits.push([L.rpm != null ? nn(L.rpm) + ' RPM' : null, L.tpm != null ? nn(L.tpm) + ' TPM' : null, L.rpd != null ? nn(L.rpd) + ' RPD' : null].filter(Boolean).join(' · '));
         }
-        if (info.price) {            // OpenRouter: what it costs per million tokens
+        if (info.price) {            // OpenRouter: what it costs per million tokens (or per request)
           const usd = (v) => v === null || v === undefined ? '?' : '$' + (+v.toFixed(v >= 100 ? 0 : 2));
-          bits.push(`${usd(info.price.in)} in / ${usd(info.price.out)} out per M`);
+          if (info.price.req > 0 && !(info.price.in > 0) && !(info.price.out > 0)) bits.push(`$${+Number(info.price.req).toFixed(4)} / req`);
+          else bits.push(`${usd(info.price.in)} in / ${usd(info.price.out)} out per M${info.price.req > 0 ? ` + $${+Number(info.price.req).toFixed(4)}/req` : ''}`);
         }
         if (info.context) bits.push(`${info.context >= 1e6 ? +(info.context / 1e6).toFixed(1) + 'M' : Math.round(info.context / 1000) + 'K'} ctx`);
         if (info.tools === false) bits.push('no tools');

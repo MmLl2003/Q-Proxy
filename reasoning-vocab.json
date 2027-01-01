@@ -1,47 +1,68 @@
 {
-  "_note": "Shared vocabulary for reasoning-effort words, used only to DISPLAY and ORDER them in the Admin panel. Each hop keeps the exact words its provider accepts and sends those as-is. Researched 2026-10-16 from the providers' own docs (links under 'sources'). No synonyms are defined: none of the sources use 'mid' or similar for 'medium'. A synonym is added only once a doc, a paste or a test confirms two words mean the same thing. Never pruned when models are deleted. Unknown words are shown as typed.",
+  "_note": "Canonical 7-step vocabulary for reasoning-effort levels: none -> minimal -> low -> medium -> high -> xhigh -> max. Used to display, order, collapse synonyms (e.g. mid -> medium, veryhigh -> xhigh, ultra -> max), map to nearest supported level per hop, and correlate integer token budgets for budget-based models (e.g. Gemini 2.5 thinking_budget, OpenRouter reasoning.max_tokens). Each hop keeps the exact wire words its provider accepts when sending.",
   "levels": [
     {
       "id": "none",
       "label": "None",
-      "aliases": [],
-      "seen": "Turns reasoning off where supported: OpenRouter ('none', rejected by Anthropic models and by models flagged mandatory), OpenAI (model-dependent), Gemini ('none' only on 2.5 models), Z.ai glm-5.2 ('none'/'minimal' skip thinking), DeepSeek Responses API."
+      "rank": 0,
+      "aliases": ["off", "disabled", "disable", "no", "0"],
+      "tokenBudget": 0,
+      "tokenRatio": 0,
+      "seen": "Turns reasoning off where supported: OpenRouter ('none', rejected by Anthropic models and by models flagged mandatory), OpenAI (model-dependent), Gemini ('none' only on 2.5 Flash), Z.ai glm-5.2 ('none'/'minimal' skip thinking), DeepSeek Responses API."
     },
     {
       "id": "minimal",
       "label": "Minimal",
-      "aliases": [],
-      "seen": "OpenRouter (about 10% of max_tokens; sent to Anthropic as 'low'), OpenAI, Gemini, Z.ai glm-5.2, DeepSeek (maps to 'low')."
+      "rank": 1,
+      "aliases": ["min", "lowest", "tiny"],
+      "tokenBudget": 1024,
+      "tokenRatio": 0.1,
+      "seen": "OpenRouter (about 10% of max_tokens; sent to Anthropic as 'low'), OpenAI, Gemini (1,024 tokens on 2.5; 'minimal' on 3.x / gemini-helium), Z.ai glm-5.2, DeepSeek (maps to 'low')."
     },
     {
       "id": "low",
       "label": "Low",
-      "aliases": [],
-      "seen": "Everywhere: OpenRouter, OpenAI, Anthropic, Gemini, Z.ai, DeepSeek."
+      "rank": 2,
+      "aliases": ["light", "small"],
+      "tokenBudget": 2048,
+      "tokenRatio": 0.2,
+      "seen": "Everywhere: OpenRouter (~20% of max_tokens), OpenAI, Anthropic, Gemini (1,024 tokens on 2.5), Z.ai, DeepSeek."
     },
     {
       "id": "medium",
       "label": "Medium",
-      "aliases": [],
-      "seen": "OpenRouter, OpenAI, Anthropic, Gemini. Z.ai glm-5.2 and DeepSeek accept it but treat it as 'high'. Z.ai glm-5.3 does NOT list it."
+      "rank": 3,
+      "aliases": ["mid", "med", "normal", "standard", "balanced"],
+      "tokenBudget": 8192,
+      "tokenRatio": 0.5,
+      "seen": "OpenRouter (~50% of max_tokens), OpenAI, Anthropic, Gemini (8,192 tokens on 2.5). Z.ai glm-5.2 and DeepSeek accept it but treat it as 'high'. Z.ai glm-5.3 does NOT list it."
     },
     {
       "id": "high",
       "label": "High",
-      "aliases": [],
-      "seen": "Everywhere. Default for DeepSeek V4 and most Anthropic models."
+      "rank": 4,
+      "aliases": ["deep", "heavy"],
+      "tokenBudget": 24576,
+      "tokenRatio": 0.8,
+      "seen": "Everywhere: OpenRouter (~80% of max_tokens), Gemini (24,576 tokens on 2.5), DeepSeek V4 and most Anthropic models (default)."
     },
     {
       "id": "xhigh",
       "label": "X-High",
-      "aliases": [],
-      "seen": "OpenRouter (same allocation as 'max'; mapped down to 'high' on Gemini 3), OpenAI, Anthropic (some models only), Z.ai glm-5.2 (maps to 'max'), DeepSeek (maps to 'high')."
+      "rank": 5,
+      "aliases": ["x-high", "x_high", "veryhigh", "very-high", "very_high", "extrahigh", "extra-high", "extra_high"],
+      "tokenBudget": 32768,
+      "tokenRatio": 0.9,
+      "seen": "OpenRouter (same allocation as 'max'; mapped down to 'high' on Gemini 3), OpenAI, Anthropic (some models only), Gemini 4 (neon/helium/hydrogen), Z.ai glm-5.2 (maps to 'max'), DeepSeek (maps to 'high')."
     },
     {
       "id": "max",
       "label": "Max",
-      "aliases": [],
-      "seen": "OpenRouter, OpenAI, Anthropic, Z.ai (default; the only values for glm-5.3 are low/high/max), DeepSeek V4."
+      "rank": 6,
+      "aliases": ["maximum", "ultra", "highest", "full"],
+      "tokenBudget": 32768,
+      "tokenRatio": 0.95,
+      "seen": "OpenRouter (~95% of max_tokens), OpenAI, Anthropic, Z.ai (default; the only values for glm-5.3 are low/high/max), DeepSeek V4 ('ultra' maps to 'max')."
     }
   ],
   "otherModesSeen": [

@@ -2536,6 +2536,47 @@ function normalizeEffortWord(word) {
   }
   return null;
 }
+function effortRank(word) {
+  const id = normalizeEffortWord(word);
+  if (!id) return -1;
+  const levels = REASONING_VOCAB.levels || [];
+  const idx = levels.findIndex(l => l.id === id);
+  return idx;
+}
+// Translate any requested effort word (or synonym like mid/veryhigh/ultra) to the closest
+// option actually accepted by a hop. Ties break upward so reasoning isn't silently cut.
+function resolveEffortWord(word, allowedOptions) {
+  const list = Array.isArray(allowedOptions) ? allowedOptions.map(x => String(x)).filter(Boolean) : [];
+  if (!list.length) return normalizeEffortWord(word) || String(word || '').trim() || null;
+  const targetId = normalizeEffortWord(word);
+  if (!targetId) return list.includes(String(word)) ? String(word) : list[0];
+  const exact = list.find(opt => normalizeEffortWord(opt) === targetId);
+  if (exact) return exact;
+  const targetRank = effortRank(targetId);
+  let best = list[0], bestDist = Infinity, bestRank = -1;
+  for (const opt of list) {
+    const r = effortRank(opt);
+    if (r < 0) continue;
+    const d = Math.abs(r - targetRank);
+    if (d < bestDist || (d === bestDist && r > bestRank)) { best = opt; bestDist = d; bestRank = r; }
+  }
+  return best;
+}
+// Correlate canonical effort level with an integer thinking token budget (for Gemini 2.5
+// thinking_budget or OpenRouter reasoning.max_tokens).
+function effortToTokenBudget(word, maxTokens) {
+  const id = normalizeEffortWord(word);
+  const lv = id && (REASONING_VOCAB.levels || []).find(l => l.id === id);
+  if (!lv) return null;
+  if (lv.id === 'none') return 0;
+  const base = Number.isFinite(lv.tokenBudget) ? lv.tokenBudget : null;
+  const mt = Number(maxTokens);
+  if (Number.isFinite(mt) && mt > 0 && Number.isFinite(lv.tokenRatio)) {
+    const scaled = Math.max(256, Math.round(mt * lv.tokenRatio));
+    return base != null ? Math.min(base, scaled) : scaled;
+  }
+  return base;
+}
 function effortLabel(word) {
   const id = normalizeEffortWord(word);
   const lv = id && (REASONING_VOCAB.levels || []).find(l => l.id === id);

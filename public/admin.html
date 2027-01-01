@@ -303,7 +303,7 @@
      An item with its 🧪 detect panel expanded gets flex-basis:100% so
      it breaks onto its own full-width line for room to work in, while
      everything else around it keeps wrapping normally. */
-  .sync-items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sync-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 8px; }
   /* Collapsible tier groups (Literouter sync) */
   .sync-tier { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: rgba(255,255,255,.015); }
   .sync-tier > summary {
@@ -334,20 +334,22 @@
   .kp-now { color: var(--accent); font-size: 10px; }
   .kp-pick { padding: 1px 8px; font-size: 10px; }
   .sync-tier-hint { color: var(--text-faint); font-size: 10px; }
-  .sync-tier > .sync-items { padding: 4px 10px 10px; }
-  .sync-item-wrap { flex: 0 1 auto; }
-  .sync-item-wrap.expanded { flex: 1 0 100%; }
+  .sync-tier > .sync-items { padding: 8px 10px 10px; }
+  .sync-item-wrap { min-width: 0; }
+  .sync-item-wrap.expanded { grid-column: 1 / -1; }
   .sync-item {
-    display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    transition: border-color .15s var(--ease);
   }
-  .sync-item-code { font-family: var(--font-mono); color: var(--text); font-size: 11.5px; white-space: nowrap; }
+  .sync-item:hover { border-color: rgba(255,255,255,.18); }
+  .sync-item-code { font-family: var(--font-mono); color: var(--text); font-size: 11.5px; word-break: break-all; flex: 1 1 100%; order: 0; }
   .sync-item-info {
     font-size: 10px; color: var(--text-faint); background: rgba(255,255,255,.04);
-    border-radius: 4px; padding: 1px 5px; white-space: nowrap;
+    border-radius: 4px; padding: 2px 6px; white-space: nowrap; order: 1; margin-right: auto;
   }
   .sync-item-info.warn { color: var(--warn); background: rgba(230,160,40,.1); }
-  .sync-item-btn { border-radius: 6px; font-size: 11px; padding: 3px 7px; white-space: nowrap; }
+  .sync-item-btn { border-radius: 6px; font-size: 11px; padding: 3px 8px; white-space: nowrap; order: 2; }
   .sync-item-btn.add:hover { border-color: var(--free); color: var(--free); }
   .sync-item-btn.remove:hover { border-color: var(--broken); color: var(--broken); }
   .sync-result-note { color: var(--text-faint); font-size: 11.5px; }
@@ -2580,7 +2582,7 @@
             <div class="sync-item">
               ${infoTags}
               <span class="sync-item-code">${escapeHtml(m)}</span>
-              <button type="button" class="sync-item-btn" data-sync-detect-act="toggle" data-provider="${provider}" data-model="${escapeHtml(m)}" title="Paste an example to detect this model's reasoning controls before adding it">🧪</button>
+              <button type="button" class="sync-item-btn" data-sync-detect-act="toggle" data-provider="${provider}" data-model="${escapeHtml(m)}" title="Scan docs or paste example code to detect this model's reasoning controls before adding it">🧠 Reasoning</button>
               <button class="sync-item-btn add" data-sync-act="add" data-provider="${provider}" data-model="${escapeHtml(m)}">${scanned ? 'Add with detected config' : 'Add to config'}</button>
             </div>
             ${renderSyncDetectPanel(provider, m)}
@@ -2958,7 +2960,7 @@
     $('#providers').innerHTML = visibleProviders.map(provider => {
       const items = sortModelItems(groups[provider] || []);
       const syncOpen = syncState[provider] && !syncState[provider].loading;
-      const syncBtn = (!isAllTab && !UNSYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? `Hide ${PROVIDER_LABELS[provider] || provider} updates` : `Check ${PROVIDER_LABELS[provider] || provider} for updates`}</button>` : '';
+      const syncBtn = (!isAllTab && !UNSYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? 'Hide catalog' : `Browse ${PROVIDER_LABELS[provider] || provider} catalog`}</button>` : '';
       const cards = items.length ? `<div class="model-cards">${items.map(item => renderModelCard(item)).join('')}</div>` : '';
       return `<div class="provider-group" data-provider="${provider}">
         <div class="provider-group-head">

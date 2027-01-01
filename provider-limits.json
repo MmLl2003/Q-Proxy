@@ -534,7 +534,7 @@
     "capturedAt": "2026-12-09",
     "staleAfterDays": 30,
     "source": "Literouter model cards, favorited by hand, 2026-12-09: every FREE (:free) and BASIC-tier model this account can use. Standard, Plus and 'Currently unavailable' cards were left out on purpose. Caps: 100 = 100/day, null = unlimited (∞). premiumCost = the card's 'Cost Nx' (credits per request on Basic, drawn from the shared 50/day). uncensored is true only for models with 'uncensored' in the name.",
-    "freeContextTokens": 5000,
+    "freeContextTokens": 15000,
     "basicDailyPremiumCredits": 50,
     "basicMaxContextTokens": 15000,
     "notes": "Free tier: fixed 5,000-token context (longer requests are summarized to fit). Basic tier: 50 daily premium credits shared by all premium models; cost per request = base x model multiplier x context multiplier (capped 3.0). freeDailyCap null with hasFree=true means unlimited.",

@@ -5819,7 +5819,7 @@ function literouterBaseAndVariants(id) {
 }
 
 // The context Literouter gives a hop when you send a long chat (provider-limits.json "literouter").
-//   free  (":free" ids)  -> freeContextTokens (5,000), fixed: nothing you change moves it.
+//   free  (":free" ids)  -> freeContextTokens (15,000), fixed: nothing you change moves it.
 //   base  (no suffix, or ":metered") -> baseContextTokens (default 5,000, the "Chat memory" sliders in the Literouter
 //          dashboard can raise it; Q-Proxy cannot read that setting, so after raising it edit baseContextTokens to match).
 //   ":full-context", ":metered:full-context", ":payg", ":32k-context".. ":256k-context" -> null (Literouter sends the full

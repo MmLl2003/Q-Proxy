@@ -115,7 +115,7 @@ HOW TO WORK WITH ME
 - COLLAPSIBLE SECTIONS (2026-12-09): every Admin section with a header can be folded (click the header or its arrow; state in localStorage 'qp-collapse-<key>'). Model tester, Defaults and Reasoning schemas start collapsed; Models by provider, Catalog/limits/model cards, Usage & credits, User activity and Logs start open. Add data-collapse="key" (+ data-collapsed-default="1" to start folded) to a <section> that has a .section-head.
 
 ## 2027-01-01 current state snapshot
-- **Railway Free (`main`)**: deployed `fa15ebe` (all 9 previously queued commits + MegaNova/CrowLLM `Free / Paid` grouping + `7 → 2` reasoning schema collapse + nested/NIM detector absorption). Live `/data/reasoning-schemas.json` has only `['thinking-and-effort', 'raw']`.
+- **Railway Free (`main`)**: deployed `4d337fc` (all 9 previously queued commits + MegaNova/CrowLLM `Free / Paid` grouping + `7 → 2` reasoning schema collapse + nested/NIM detector absorption + unified effort vocab/token budgets). Live `/data/reasoning-schemas.json` has only `['thinking-and-effort', 'raw']`.
 - **Render standby (`render-backup`)**: synced `models.json` (118 models, added 8 MegaNova, dropped 2 paid `lyria-*`) and `reasoning-schemas.json` (2 schemas) at `a7695ab` — no stealth/SQLite code touched.
 - **OpenCode local config** (`~/.config/opencode/opencode.jsonc`): switched from Render to `https://q-proxy.up.railway.app/v1` and cleanly populated with 107 live models (full `limit`, `modalities`, `tool_call`, `reasoning`).
 - **Offload policy**: save AMD (`1.00 pt/day`) and OpenRouter (`50/day × 5`) for personal use; prefer Literouter `:free` (`200/hr · 600/4h`) and Groq (~200ms, `6K–8K TPM`) for busywork.

@@ -29,7 +29,7 @@ Runbook for a coding agent (or a human). Goal: Q-Proxy running on Railway with i
    code folder (`models.json`, `usage-state.json`, `defaults.json`, …) become the one-time seed for the volume.
 2. **Sanity check locally:** `npm ci` (or `npm install`), then `npm test` — expect all suites to pass.
 3. **Create the project and service.** `railway init` then `railway up` *(from memory)*, or connect the GitHub repo in the dashboard
-   (owner action). Node 20.x is declared in `package.json`; the start command is `npm start` (`node server.js`).
+   (owner action). Node 22.x is declared in `package.json` (required for `node:sqlite`); the start command is `npm start` (`node server.js`).
 4. **Add a volume** mounted at `/data` (Free plan allows one 0.5 GB volume): `railway volume add --mount-path /data` *(from memory)*
    or Dashboard → service → Volumes.
 5. **Set variables** (values from `.env`, never printed): all keys from `.env`, plus `DATA_DIR=/data`.

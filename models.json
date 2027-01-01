@@ -320,7 +320,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: no daily cap listed; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -329,7 +328,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -338,7 +336,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: 100/day per key; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },
@@ -395,7 +392,6 @@
     "provider": "literouter",
     "reasoningSchema": null,
     "reasoning": {},
-    "notes": "Free tier: no daily cap listed; 5,000-token context (longer requests are summarized by Literouter).",
     "status": "active",
     "poolType": "renewable"
   },

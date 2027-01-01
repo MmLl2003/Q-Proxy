@@ -6342,16 +6342,18 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
       limitNotes.push('No row for this model in the saved AI Studio limits snapshot — RPM/TPM/RPD left blank. Add its limits by hand (Edit) or add its slug to provider-limits.json.');
     }
   } else if (provider === 'literouter') {
-    const { base, variants } = literouterBaseAndVariants(cleanModel);
-    const known = getLiterouterKnownModels()[base] || null;
-    if (known && variants.includes('free') && known.hasFree) {
-      if (known.freeDailyCap != null) limitFields.dailyCap = known.freeDailyCap;
-      const ctx = PROVIDER_LIMITS.literouter.freeContextTokens;
-      limitNotes.push(`Free tier: ${known.freeDailyCap != null ? known.freeDailyCap + '/day per key' : 'no daily cap listed'}${ctx ? `; ${ctx.toLocaleString('en-US')}-token context (longer requests are summarized by Literouter)` : ''}.`);
-      limitsApplied = { provider, matched: base, ...limitFields, capturedAt: PROVIDER_LIMITS.literouter.capturedAt };
-    } else if (known && !variants.includes('free') && known.premiumBasic) {
-      limitNotes.push(`Premium Basic · ${known.premiumCost}x credit cost (shared daily premium pool, not a per-model cap).`);
-      limitsApplied = { provider, matched: base, premiumCost: known.premiumCost, capturedAt: PROVIDER_LIMITS.literouter.capturedAt };
+    const live = literouterLiveMeta[cleanModel] || null;
+    if (live) {
+      limitsApplied = { provider, matched: cleanModel, live: true, free: live.free, credits: live.credits, limit: live.limit };
+    } else {
+      const { base, variants } = literouterBaseAndVariants(cleanModel);
+      const known = getLiterouterKnownModels()[base] || null;
+      if (known && variants.includes('free') && known.hasFree) {
+        if (known.freeDailyCap != null) limitFields.dailyCap = known.freeDailyCap;
+        limitsApplied = { provider, matched: base, ...limitFields, capturedAt: PROVIDER_LIMITS.literouter.capturedAt };
+      } else if (known && !variants.includes('free') && known.premiumBasic) {
+        limitsApplied = { provider, matched: base, premiumCost: known.premiumCost, capturedAt: PROVIDER_LIMITS.literouter.capturedAt };
+      }
     }
   }
   MODEL_MAPPING[safeId] = {

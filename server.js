@@ -2398,7 +2398,7 @@ function awakeMinutesLeft(now, reset, cfg) {
   return Math.max(0, (endMs - startMs - sleepMs) / 60000);
 }
 
-function applyResetBump(providers, log) {
+function applyResetBump(providers, log, estTokens = 0) {
   if (!Array.isArray(providers) || providers.length <= 1) return providers;
   const cfg = (USER_DEFAULTS && USER_DEFAULTS.global && USER_DEFAULTS.global.resetBump) || {};
   if (cfg.enabled === false) return providers;
@@ -2412,6 +2412,13 @@ function applyResetBump(providers, log) {
   const normal = [];
   providers.forEach((hop, idx) => {
     if (hop.status && hop.status !== 'active') { normal.push({ hop, idx }); return; }
+    // Conservative context-trim guard: since we don't know if a cap counts in-only or in+out+cache,
+    // don't promote a trimmed/capped hop when estTokens (input + output reserve) exceeds its cap.
+    const ctxCap = literouterContextCap(hop);
+    if (estTokens > 0 && ((ctxCap && estTokens > ctxCap.cap) || (hop.tpmLimit && estTokens > hop.tpmLimit))) {
+      normal.push({ hop, idx });
+      return;
+    }
     const eff = effectiveResetAtForProvider(hop.provider, now, cfg);
     const q = eff ? hopDailyQuotaStats(hop) : null;
     if (!eff || !q || q.remaining <= 0 || q.cap <= 0) { normal.push({ hop, idx }); return; }
@@ -3413,12 +3420,69 @@ function collectDetachedReply(response, stream, idleMs) {
   });
 }
 
+// Dynamic slow-hop bench + background canary probe:
+// If a hop stalls/times out/504s inside a multi-hop chain, skip it on subsequent bundle calls
+// (so replies stay fast) while quietly firing a 1-token background canary at most every 2 min.
+// The instant the canary answers HTTP 200, the hop is automatically back in rotation.
+const HOP_BENCH_TAGS = new Set(['GATEWAY_TIMEOUT', 'TIMEOUT', 'SERVER_ERROR', 'NETWORK']);
+const HOP_BENCH_PROBE_COOLDOWN_MS = 2 * 60 * 1000;
+const hopBench = new Map(); // "provider|model" -> { since, failures, reason, probing, lastProbeAt }
+function hopBenchKey(hop) { return `${hop.provider}|${hop.model}`; }
+function markHopBenched(hop, reason, log) {
+  const k = hopBenchKey(hop);
+  const prev = hopBench.get(k);
+  const rec = { since: prev ? prev.since : Date.now(), failures: (prev ? prev.failures : 0) + 1, reason: String(reason || 'stall'), probing: prev ? prev.probing : false, lastProbeAt: prev ? prev.lastProbeAt : 0 };
+  hopBench.set(k, rec);
+  if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} benched after ${rec.reason} (failure #${rec.failures}) — skipping on bundle calls until background canary returns 200`);
+}
+function clearHopBench(hop, log, why) {
+  const k = hopBenchKey(hop);
+  if (!hopBench.has(k)) return;
+  hopBench.delete(k);
+  if (typeof log === 'function') log('INFO', `[bench] ${hopLabel(hop)} recovered (${why || 'live 200'}) — back in rotation`);
+}
+function probeBenchedHop(hop, log) {
+  const k = hopBenchKey(hop);
+  const rec = hopBench.get(k);
+  if (!rec || rec.probing) return;
+  if (Date.now() - rec.lastProbeAt < HOP_BENCH_PROBE_COOLDOWN_MS) return;
+  let ep;
+  try { ep = getProviderConfig(hop.provider); } catch (_) { return; }
+  if (!ep || !ep.base || !ep.key) return;
+  rec.probing = true;
+  rec.lastProbeAt = Date.now();
+  const startedAt = Date.now();
+  axios.post(`${ep.base}/chat/completions`, {
+    model: hop.model,
+    messages: [{ role: 'user', content: 'hi' }],
+    max_tokens: 1,
+    stream: false
+  }, {
+    headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json' },
+    timeout: 20000
+  }).then(r => {
+    const ms = Date.now() - startedAt;
+    if (r && r.status >= 200 && r.status < 300) clearHopBench(hop, log, `canary HTTP ${r.status} in ${ms}ms`);
+    else if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (canary HTTP ${r ? r.status : '?'} in ${ms}ms) — staying benched`);
+  }).catch(e => {
+    const ms = Date.now() - startedAt;
+    if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (canary ${e.response ? 'HTTP ' + e.response.status : e.message} in ${ms}ms) — staying benched`);
+  }).finally(() => {
+    const cur = hopBench.get(k);
+    if (cur) cur.probing = false;
+  });
+}
+
 async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
   const log = logWith(opts.rid);
+  const clientRequestedTokens = (opts.clientRequestedTokens !== undefined)
+    ? opts.clientRequestedTokens
+    : ((typeof nimRequest.max_tokens === 'number' && nimRequest.max_tokens > 0) ? nimRequest.max_tokens : null);
+  const estResetTokens = estimateInputTokens(nimRequest) + Math.min(clientRequestedTokens || 0, 2048);
   let providers;
   try {
     providers = resolveModelChain(modelId, opts.mapping || MODEL_MAPPING);   // opts.mapping: the public models plus this user's own bundle
-    providers = applyResetBump(providers, log);
+    providers = applyResetBump(providers, log, estResetTokens);
   } catch (e) {
     const err = new Error(`Could not resolve model "${modelId}": ${e.message}`);
     err.response = { status: 400 };
@@ -3430,15 +3494,22 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
     throw err;
   }
 
-  const clientRequestedTokens = (opts.clientRequestedTokens !== undefined)
-    ? opts.clientRequestedTokens
-    : ((typeof nimRequest.max_tokens === 'number' && nimRequest.max_tokens > 0) ? nimRequest.max_tokens : null);
-
   const attempts = [];
   let lastError;
   for (let hopIdx = 0; hopIdx < providers.length; hopIdx++) {
     const providerConfig = providers[hopIdx];
     const isLastHop = hopIdx === providers.length - 1;
+    // If this hop is benched (previously stalled/504'd) and we have another hop to answer fast,
+    // skip it immediately and quietly fire a background canary probe to detect when it recovers.
+    if (!isLastHop && hopBench.has(hopBenchKey(providerConfig))) {
+      const rec = hopBench.get(hopBenchKey(providerConfig));
+      const ageSec = Math.round((Date.now() - rec.since) / 1000);
+      log('WARN', `[bench] Skipping ${hopLabel(providerConfig)} (benched ${ageSec}s ago after ${rec.reason}) — answering via fallback while background canary checks recovery`);
+      attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'skipped', reason: `benched:${rec.reason}`, note: `benched ${ageSec}s ago after ${rec.reason}` });
+      trackSkip(providerConfig.provider, providerConfig.model, `benched:${rec.reason}`);
+      probeBenchedHop(providerConfig, log);
+      continue;
+    }
     const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig);
     const hopReq = { ...nimRequest, max_tokens: hopMaxTokens };
     if (providerConfig.status && providerConfig.status !== 'active') {
@@ -3814,6 +3885,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         err.tryNote = plainTried;
         // A failure on the LAST hop is reported once, by the request-level ERROR
         // line (which carries this note). A line here too was the same event twice.
+        if (!isLastHop && HOP_BENCH_TAGS.has(cls.tag)) markHopBenched(providerConfig, cls.tag, log);
         if (!isLastHop) log('WARN', `[${cls.tag}] ${who} failed (${reasonWithMsg})${triedNote} — trying fallback...`);
         attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'failed', reason: `${reasonStr}${triedNote}` });
         trackSkip(providerConfig.provider, providerConfig.model, reasonStr);

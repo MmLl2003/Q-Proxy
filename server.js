@@ -2375,6 +2375,29 @@ function hopDailyQuotaStats(hop) {
   return null;
 }
 
+// Compute awake minutes remaining between `now` and `reset`, subtracting any overlap with
+// the local sleep window [sleepStartHour, sleepEndHour) (default 01:00–08:00 local).
+// So a 04:00 reset clamps to 01:00, and a 09:00 reset automatically drops the 7 sleep hours.
+function awakeMinutesLeft(now, reset, cfg) {
+  const tzMs = (Number.isFinite(cfg.tzOffsetMinutes) ? cfg.tzOffsetMinutes : 60) * 60000;
+  const sleepStart = Number.isFinite(cfg.sleepStartHour) ? cfg.sleepStartHour : 1;
+  const sleepEnd = Number.isFinite(cfg.sleepEndHour) ? cfg.sleepEndHour : 8;
+  const startMs = now.getTime() + tzMs;
+  const endMs = reset.getTime() + tzMs;
+  if (endMs <= startMs) return 0;
+  let sleepMs = 0;
+  const day = new Date(startMs);
+  day.setUTCHours(0, 0, 0, 0);
+  for (let d = -1; d <= 2; d++) {
+    const sStart = day.getTime() + d * 86400000 + sleepStart * 3600000;
+    const sEnd = sStart + ((sleepEnd - sleepStart + 24) % 24 || 24) * 3600000;
+    const lo = Math.max(startMs, sStart);
+    const hi = Math.min(endMs, sEnd);
+    if (hi > lo) sleepMs += (hi - lo);
+  }
+  return Math.max(0, (endMs - startMs - sleepMs) / 60000);
+}
+
 function applyResetBump(providers, log) {
   if (!Array.isArray(providers) || providers.length <= 1) return providers;
   const cfg = (USER_DEFAULTS && USER_DEFAULTS.global && USER_DEFAULTS.global.resetBump) || {};
@@ -2392,8 +2415,7 @@ function applyResetBump(providers, log) {
     const eff = effectiveResetAtForProvider(hop.provider, now, cfg);
     const q = eff ? hopDailyQuotaStats(hop) : null;
     if (!eff || !q || q.remaining <= 0 || q.cap <= 0) { normal.push({ hop, idx }); return; }
-    const msLeft = eff.getTime() - now.getTime();
-    const minLeft = msLeft / 60000;
+    const minLeft = awakeMinutesLeft(now, eff, cfg);
     const remFrac = q.remaining / q.cap;
     const drainMin = (q.rpm && q.rpm > 0) ? (q.remaining / q.rpm) * drainMult : null;
     let windowMin = fallbackMin;
@@ -2406,12 +2428,12 @@ function applyResetBump(providers, log) {
     }
   });
   if (!promoted.length) return providers;
-  promoted.sort((a, b) => (a.minLeft - b.minLeft) || (b.remFrac - a.remFrac) || (a.idx - b.idx));
+  promoted.sort((a, b) => (a.idx - b.idx) || (a.minLeft - b.minLeft) || (b.remFrac - a.remFrac));
   const out = [...promoted.map(p => p.hop), ...normal.map(n => n.hop)];
   if (promoted[0].idx !== 0 && typeof log === 'function') {
     const p = promoted[0];
     const drainNote = p.drainMin != null ? `, ~${Math.round(p.drainMin)}m to drain at ${p.q.rpm} RPM` : '';
-    log('INFO', `[reset-bump] promoting ${hopLabel(p.hop)} (effective reset in ${Math.max(0, Math.round(p.minLeft))}m, ${p.q.remaining}/${p.q.cap} left${drainNote})`);
+    log('INFO', `[reset-bump] promoting ${hopLabel(p.hop)} (${Math.max(0, Math.round(p.minLeft))}m awake left, ${p.q.remaining}/${p.q.cap} left${drainNote})`);
   }
   return out;
 }

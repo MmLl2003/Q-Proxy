@@ -3168,7 +3168,7 @@
   const LOG_RECENT_OPEN = 10;
   const logOpenFull = new Set();        // older sections the user opened all the way
   let logRecentSec = new Set();         // keys of the newest sections, rebuilt on every render
-  function logSecState(k) { return logCollapsed.has(k) ? 'collapsed' : (logRecentSec.has(k) || logOpenFull.has(k)) ? 'open' : 'peek'; }
+  function logSecState(k) { return logCollapsed.has(k) ? 'collapsed' : logOpenFull.has(k) ? 'open' : /-canary$/.test(k) ? 'collapsed' : logRecentSec.has(k) ? 'open' : 'peek'; }
   function logSecToggle(k) {
     const st = logSecState(k);
     if (st === 'peek') { logCollapsed.add(k); logOpenFull.delete(k); }

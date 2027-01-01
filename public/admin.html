@@ -1614,6 +1614,7 @@
   let lastModelsDevMeta = {};
   let lastLiterouterMeta = {};
   let lastLiterouterBalance = {};
+  let lastGroqRateLimits = {};
   function lookupModelsDevClient(provider, model) {
     if (!lastModelsDevMeta || !provider || !model) return null;
     const clean = provider === 'google' ? String(model).replace(/^models\//i, '') : String(model);
@@ -2006,6 +2007,14 @@
       if (hop.rpd) bits.push(`${n(hop.rpd)} requests/day (resets midnight Pacific)`);
       if (!bits.length) bits.push('none set — not tracked (Edit to add RPM / TPM / RPD)');
       if (hop.tpmLimit) bits.push(`max request size ~${n(hop.tpmLimit)} input tokens (hop skipped if one request is bigger)`);
+    } else if (hop.provider === 'groq') {
+      const g = lastGroqRateLimits && lastGroqRateLimits[hop.model];
+      if (g) {
+        if (g.reqLimit != null && g.reqRem != null) bits.push(`${n(Math.max(0, g.reqLimit - g.reqRem))} / ${n(g.reqLimit)}`);
+        if (g.tokLimit != null && g.tokRem != null) bits.push(`${n(Math.max(0, g.tokLimit - g.tokRem))} / ${n(g.tokLimit)} TPM`);
+        if (g.reqReset) bits.push(`refills ${g.reqReset}`);
+      }
+      if (hop.tpmLimit) bits.push(`max req ~${n(hop.tpmLimit)}`);
     } else if (hop.provider === 'openrouter') {
       const p = (lastKeyPools || []).find(x => x.id === 'openrouter');
       if (p && p.keys && p.keys.length) {
@@ -3191,6 +3200,7 @@
         lastModelsDevMeta = usageRes.modelsDevMeta || {};
         lastLiterouterMeta = usageRes.literouterLiveMeta || {};
         lastLiterouterBalance = usageRes.literouterLiveBalance || {};
+        lastGroqRateLimits = usageRes.groqRateLimits || {};
         renderQuickUsage(currentModels, lastUsageList);
         renderUsage(usageRes);
       }
@@ -6021,6 +6031,7 @@
     lastModelsDevMeta = usageRes.modelsDevMeta || {};
     lastLiterouterMeta = usageRes.literouterLiveMeta || {};
     lastLiterouterBalance = usageRes.literouterLiveBalance || {};
+    lastGroqRateLimits = usageRes.groqRateLimits || {};
     renderFilterControls(modelsRes.models);
     const usageIndex = buildUsageIndex(usageRes.providerUsage);
     renderStats(modelsRes.models);

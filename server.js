@@ -355,6 +355,26 @@ function amdPointsSnapshot() {
 const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead, request, input, output, tools, reasoning } }
 const literouterLiveMeta = {};  // { "glm-5.3-flash:free": { plan, free, credits, limit, context, maxOutput, input, output, tools, reasoning, type, uncensored } }
 const literouterLiveBalance = {}; // { "LITEROUTER_KEY_1": { plan, verified, spendable, daily, permanentCredit, freeHourly, freeFourHour, freePerModel, keyFlags, fetchedAt } }
+const groqRateLimits = {}; // { "qwen/qwen3.8-27b": { reqLimit, reqRem, reqReset, tokLimit, tokRem, tokReset, updatedAt } }
+function captureGroqRateHeaders(model, headers) {
+  if (!model || !headers) return;
+  const get = (k) => headers[k] ?? headers[k.toLowerCase()] ?? (typeof headers.get === 'function' ? headers.get(k) : undefined);
+  const reqLimit = Number(get('x-ratelimit-limit-requests'));
+  const reqRem = Number(get('x-ratelimit-remaining-requests'));
+  const tokLimit = Number(get('x-ratelimit-limit-tokens'));
+  const tokRem = Number(get('x-ratelimit-remaining-tokens'));
+  if (!Number.isFinite(reqLimit) && !Number.isFinite(tokLimit)) return;
+  groqRateLimits[model] = {
+    reqLimit: Number.isFinite(reqLimit) ? reqLimit : (groqRateLimits[model]?.reqLimit ?? null),
+    reqRem: Number.isFinite(reqRem) ? reqRem : (groqRateLimits[model]?.reqRem ?? null),
+    reqReset: String(get('x-ratelimit-reset-requests') || groqRateLimits[model]?.reqReset || ''),
+    tokLimit: Number.isFinite(tokLimit) ? tokLimit : (groqRateLimits[model]?.tokLimit ?? null),
+    tokRem: Number.isFinite(tokRem) ? tokRem : (groqRateLimits[model]?.tokRem ?? null),
+    tokReset: String(get('x-ratelimit-reset-tokens') || groqRateLimits[model]?.tokReset || ''),
+    updatedAt: new Date().toISOString(),
+  };
+  markUsageStateDirty();
+}
 let literouterBalanceLastSyncAt = 0;
 let literouterBalanceSyncInFlight = false;
 function filteredLiterouterLiveMeta() {
@@ -1666,6 +1686,7 @@ async function saveUsageStateNow(commitMessage) {
     catalogCheckedAt,
     providerUsage,
     creditPoolState,
+    groqRateLimits,
   };
   const json = JSON.stringify(snapshot, null, 2);
   writeFileAtomic(USAGE_STATE_PATH, json);
@@ -1705,6 +1726,7 @@ function hydrateUsageStateFromDisk() {
   }
   if (saved.literouterFreeModelCursor) Object.assign(literouterFreeModelCursor, saved.literouterFreeModelCursor);
   if (saved.creditPoolState && typeof saved.creditPoolState === 'object') Object.assign(creditPoolState, saved.creditPoolState);
+  if (saved.groqRateLimits && typeof saved.groqRateLimits === 'object') Object.assign(groqRateLimits, saved.groqRateLimits);
   if (typeof saved.literouterLastResetDay === 'string') literouterLastResetDay = saved.literouterLastResetDay;
   if (typeof saved.literouterRotationIndex === 'number') literouterRotationIndex = saved.literouterRotationIndex;
   // "Most used": per-model request counts survive restarts (Render restarts the service whenever it sleeps or redeploys).
@@ -3382,6 +3404,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
           }
         );
         if (pickedGoogleKey) noteGoogleUse(providerConfig.model, pickedGoogleKey.keyIndex, response.status, true, googleEstTokens, pickedGoogleKey.soft ? { sentOverOurCount: true } : null);
+        if (providerConfig.provider === 'groq') captureGroqRateHeaders(providerConfig.model, response.headers);
         trackUsage(providerConfig.provider, providerConfig.model, true, null, Date.now() - attemptStartedAt);
         clearRequestWarning(providerConfig);   // it answered: whatever the provider said before is out of date
         attempts.push({
@@ -3392,6 +3415,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
 
       } catch (err) {
         const status = err.response?.status;
+        if (providerConfig.provider === 'groq' && err.response?.headers) captureGroqRateHeaders(providerConfig.model, err.response.headers);
         trackUsage(providerConfig.provider, providerConfig.model, false, status);
         hopFinalError = err;
         const bodyText = await getErrorBodyText(err);
@@ -4779,6 +4803,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     literouterPremiumPool: literouterPremiumSnapshot(),
     literouterLiveMeta: filteredLiterouterLiveMeta(),
     literouterLiveBalance,
+    groqRateLimits,
     googleUsage: googleUsageSnapshot(),
     googleUseLog: googleUseLog.slice(-50).reverse(),
     googleCalibration: Object.fromEntries(Object.entries(googleCalibration).map(([m, c]) => [m, { requests: c.n, estimated: c.est, actual: c.actual, ratio: c.est ? +(c.actual / c.est).toFixed(3) : null }])),

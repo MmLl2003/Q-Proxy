@@ -3441,7 +3441,7 @@ function clearHopBench(hop, log, why) {
   hopBench.delete(k);
   if (typeof log === 'function') log('INFO', `[bench] ${hopLabel(hop)} recovered (${why || 'live 200'}) — back in rotation`);
 }
-function probeBenchedHop(hop, log) {
+function probeBenchedHop(hop, log, reqPayload, rid) {
   const k = hopBenchKey(hop);
   const rec = hopBench.get(k);
   if (!rec || rec.probing) return;
@@ -3452,21 +3452,27 @@ function probeBenchedHop(hop, log) {
   rec.probing = true;
   rec.lastProbeAt = Date.now();
   const startedAt = Date.now();
-  axios.post(`${ep.base}/chat/completions`, {
-    model: hop.model,
-    messages: [{ role: 'user', content: 'hi' }],
-    max_tokens: 1,
-    stream: false
-  }, {
+  const isUnlimited = hop.poolType === 'unlimited' || hop.limitType === 'unlimited';
+  // For unlimited hops (NVIDIA NIM and future unlimited providers), shadow-send the EXACT same
+  // request payload in the background under "<rid>-canary" so we verify real-load health without
+  // delaying the user. For capped/renewable hops, send a tiny 1-token probe to avoid wasting quota.
+  const canaryId = rid ? `${rid}-canary` : 'canary';
+  const body = (isUnlimited && reqPayload && Array.isArray(reqPayload.messages))
+    ? { ...reqPayload, model: hop.model, stream: false }
+    : { model: hop.model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false };
+  const timeoutMs = isUnlimited ? Math.min(Number(hop.timeoutMs) || 300000, 300000) : 20000;
+  const kindLabel = isUnlimited ? `shadow canary #${canaryId}` : `canary #${canaryId}`;
+  if (typeof log === 'function') log('INFO', `[bench] Sending ${kindLabel} to ${hopLabel(hop)} (${isUnlimited ? 'same payload, unlimited' : '1-token probe'})`);
+  axios.post(`${ep.base}/chat/completions`, body, {
     headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json' },
-    timeout: 20000
+    timeout: timeoutMs
   }).then(r => {
     const ms = Date.now() - startedAt;
-    if (r && r.status >= 200 && r.status < 300) clearHopBench(hop, log, `canary HTTP ${r.status} in ${ms}ms`);
-    else if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (canary HTTP ${r ? r.status : '?'} in ${ms}ms) — staying benched`);
+    if (r && r.status >= 200 && r.status < 300) clearHopBench(hop, log, `${kindLabel} HTTP ${r.status} in ${shortDuration(ms)}`);
+    else if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (${kindLabel} HTTP ${r ? r.status : '?'} in ${shortDuration(ms)}) — staying benched`);
   }).catch(e => {
     const ms = Date.now() - startedAt;
-    if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (canary ${e.response ? 'HTTP ' + e.response.status : e.message} in ${ms}ms) — staying benched`);
+    if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (${kindLabel} ${e.response ? 'HTTP ' + e.response.status : e.message} in ${shortDuration(ms)}) — staying benched`);
   }).finally(() => {
     const cur = hopBench.get(k);
     if (cur) cur.probing = false;
@@ -3507,7 +3513,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
       log('WARN', `[bench] Skipping ${hopLabel(providerConfig)} (benched ${ageSec}s ago after ${rec.reason}) — answering via fallback while background canary checks recovery`);
       attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'skipped', reason: `benched:${rec.reason}`, note: `benched ${ageSec}s ago after ${rec.reason}` });
       trackSkip(providerConfig.provider, providerConfig.model, `benched:${rec.reason}`);
-      probeBenchedHop(providerConfig, log);
+      probeBenchedHop(providerConfig, log, hopReq, opts.rid);
       continue;
     }
     const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig);

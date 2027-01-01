@@ -3293,12 +3293,29 @@ function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 function modelFamilyKey(pc) {
   return String(pc.model || '').toLowerCase().replace(/:free$/, '').split('/').pop();
 }
-function resolveHopMaxTokens(clientRequestedTokens, hop) {
+function resolveHopMaxTokens(clientRequestedTokens, hop, isAgentCall = false) {
   const hopFloor = (hop && typeof hop.maxTokens === 'number') ? hop.maxTokens : null;
   if (typeof clientRequestedTokens === 'number' && clientRequestedTokens > 0) {
     return (hopFloor != null && clientRequestedTokens < hopFloor) ? hopFloor : clientRequestedTokens;
   }
-  return hopFloor != null ? hopFloor : 9024;
+  if (hopFloor != null) return hopFloor;
+  // Dynamic fallback when client sends no max_tokens (no more blind hardcoded 9024):
+  let maxOut = null, isReasoning = false;
+  try {
+    const inf = hop ? modelInfoFor(hop) : null;
+    if (inf) {
+      maxOut = (typeof inf.maxOutput === 'number' && inf.maxOutput > 0) ? inf.maxOutput : null;
+      isReasoning = Boolean(inf.reasoning);
+    }
+  } catch (_) {}
+  const hasTpmCap = Boolean(hop && (hop.tpm || hop.tpmLimit || hop.provider === 'groq'));
+  if (hasTpmCap) return maxOut ? Math.min(maxOut, 9024) : 9024;
+  // Agent / tool-calling loops: cap at 32K so a runaway loop eventually stops.
+  if (isAgentCall) return maxOut ? Math.min(maxOut, 32768) : 32768;
+  // Interactive chat on unlimited / quota-based hops (user can hit Stop manually):
+  // give the model its full real maxOutput (capped at 131,072), or 65K for reasoning / 32K otherwise.
+  if (maxOut) return Math.min(maxOut, 131072);
+  return isReasoning ? 65536 : 32768;
 }
 function configuredKeysForProvider(provider) {
   if (provider === 'openrouter') return OPENROUTER_KEYS.length;
@@ -3516,7 +3533,8 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
       probeBenchedHop(providerConfig, log, hopReq, opts.rid);
       continue;
     }
-    const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig);
+    const isAgentCall = Array.isArray(nimRequest.tools) && nimRequest.tools.length > 0;
+    const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig, isAgentCall);
     const hopReq = { ...nimRequest, max_tokens: hopMaxTokens };
     if (providerConfig.status && providerConfig.status !== 'active') {
       if (providers.length > 1) log('WARN', `Skipping ${hopLabel(providerConfig)} — status is "${providerConfig.status}", not "active"`);

@@ -403,6 +403,12 @@
   .cap-pill { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); line-height: 1.35; }
   .cap-pill.on { color: var(--free); border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.08); }
   .cap-pill.off { color: var(--text-faint); opacity: .55; }
+  .clone-wrap { position: relative; }
+  .clone-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; max-height: 220px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.45); padding: 4px; }
+  .clone-opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; cursor: pointer; font-size: 12px; color: var(--text); }
+  .clone-opt:hover { background: rgba(96,165,250,.14); }
+  .clone-opt-sub { color: var(--text-faint); font-size: 10.5px; font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clone-empty { padding: 8px; font-size: 11.5px; color: var(--text-faint); }
   .cap-filter-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .cap-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
   .cap-filter-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); min-width: 72px; }
@@ -1720,19 +1726,30 @@
   }
   function inferTags(id, entry) {
     const family = inferFamily(id, entry);
-    const cls = classifyHopClient(entry);
-    const kind = inferKindClient(entry);
-    const tags = [
-      `provider:${entry.provider || 'unknown'}`,
-      `family:${family}`,
-      `status:${entry.status || 'active'}`,
-      `pool:${cls.poolType}`,
-      `scarcity:${cls.tier}`
-    ];
-    if (kind !== 'chat') tags.push(`kind:${kind}`);
-    if (cls.privacy === 'may-train') tags.push('privacy:may-train');
-    if (entry.reasoningSchema) tags.push(`reasoning:${entry.reasoningSchema}`);
-    return { family, kind, tags };
+    const hops = flattenHops(entry);
+    const tagSet = new Set();
+    const providers = [], statuses = [], pools = [], scarcities = [], kinds = [], reasons = [];
+    let hasMayTrain = false;
+    hops.forEach(h => {
+      const cls = classifyHopClient(h);
+      const k = inferKindClient(h);
+      providers.push(`provider:${h.provider || 'unknown'}`);
+      statuses.push(`status:${h.status || 'active'}`);
+      pools.push(`pool:${cls.poolType}`);
+      scarcities.push(`scarcity:${cls.tier}`);
+      if (k !== 'chat') kinds.push(`kind:${k}`);
+      if (cls.privacy === 'may-train') hasMayTrain = true;
+      if (h.reasoningSchema) reasons.push(`reasoning:${h.reasoningSchema}`);
+    });
+    providers.forEach(t => tagSet.add(t));
+    tagSet.add(`family:${family}`);
+    statuses.forEach(t => tagSet.add(t));
+    pools.forEach(t => tagSet.add(t));
+    scarcities.forEach(t => tagSet.add(t));
+    kinds.forEach(t => tagSet.add(t));
+    if (hasMayTrain) tagSet.add('privacy:may-train');
+    reasons.forEach(t => tagSet.add(t));
+    return { family, kind: inferKindClient(entry), tags: [...tagSet] };
   }
 
   function searchableText(id, entry, derived) {
@@ -1755,9 +1772,16 @@
   function buildModelItems(models) {
     return Object.entries(models).map(([id, entry]) => {
       const derived = inferTags(id, entry);
+      const hops = flattenHops(entry);
       return {
         id,
         entry,
+        hops,
+        hopProviders: new Set(hops.map(h => h.provider)),
+        hopStatuses: new Set(hops.map(h => h.status || 'active')),
+        hopPools: new Set(hops.map(h => classifyHopClient(h).poolType)),
+        hopKinds: new Set(hops.map(h => inferKindClient(h))),
+        hopCaps: hops.map(h => modelCapsClient(h)),
         family: derived.family,
         kind: derived.kind,
         caps: modelCapsClient(entry),
@@ -1788,16 +1812,17 @@
     return items.filter(item => {
       const e = item.entry;
       if (!canSee(e)) return false;
-      if (!showVerifiedDep && (e.status || 'active') === 'deprecated' && e.deprecatedVerified === true) return false;
-      if (filterState.kinds.size > 0 && !filterState.kinds.has(item.kind)) return false;
+      const allVerDep = (item.hops || [e]).every(h => (h.status || 'active') === 'deprecated' && h.deprecatedVerified === true);
+      if (!showVerifiedDep && allVerDep) return false;
+      if (filterState.kinds.size > 0 && ![...(item.hopKinds || [item.kind])].some(k => filterState.kinds.has(k))) return false;
+      const capsList = item.hopCaps || [item.caps];
       for (const [ck, want] of Object.entries(filterState.capReq)) {
-        const val = capFlagFor(item.caps, ck);
-        if (want === 'yes' && val !== true) return false;
-        if (want === 'no' && val !== false) return false;
+        if (want === 'yes' && !capsList.some(c => capFlagFor(c, ck) === true)) return false;
+        if (want === 'no' && !capsList.every(c => capFlagFor(c, ck) === false)) return false;
       }
-      if (filterState.provider !== 'all' && e.provider !== filterState.provider) return false;
-      if (filterState.status !== 'all' && (e.status || 'active') !== filterState.status) return false;
-      if (filterState.pools.size > 0 && !filterState.pools.has(classifyHopClient(e).poolType)) return false;
+      if (filterState.provider !== 'all' && !(item.hopProviders ? item.hopProviders.has(filterState.provider) : e.provider === filterState.provider)) return false;
+      if (filterState.status !== 'all' && !(item.hopStatuses ? item.hopStatuses.has(filterState.status) : (e.status || 'active') === filterState.status)) return false;
+      if (filterState.pools.size > 0 && ![...(item.hopPools || [classifyHopClient(e).poolType])].some(p => filterState.pools.has(p))) return false;
       if (filterState.family !== 'all' && item.family !== filterState.family) return false;
       if (filterState.search && !item.search.includes(filterState.search)) return false;
       for (const tag of filterState.tags) if (!item.tagsSet.has(tag)) return false;
@@ -5054,10 +5079,11 @@
       if (!h.reasoningSchema && suggestedSchema && !hasRecordedLocks) { h.reasoningSchema = suggestedSchema; normalizeReasoningForSchema(h); }
       const schemaOptions = `<option value="" ${!h.reasoningSchema ? 'selected' : ''}>Provider/model default (no override)</option>` + Object.entries(reasoningSchemas).map(([key, p]) => `<option value="${escapeHtml(key)}" ${h.reasoningSchema === key ? 'selected' : ''}>${escapeHtml(p.label || key)}</option>`).join('');
 
-      const cloneOptions = `<option value="">— or copy fields from an existing model —</option>` +
-        cloneableIds.map(mid => `<option value="${escapeHtml(mid)}">${escapeHtml(mid)}</option>`).join('');
       const cloneRow = `<div class="field" style="grid-column:1 / -1;">
-        <select data-clonefrom="1" data-idx="${i}">${cloneOptions}</select>
+        <div class="clone-wrap">
+          <input type="search" data-clone-search="1" data-idx="${i}" placeholder="🔍 Copy fields from an existing model (type to filter)…" autocomplete="off" ${cloneableIds.length ? '' : 'disabled'}>
+          <div class="clone-menu" data-clone-menu="${i}" hidden></div>
+        </div>
         ${!cloneableIds.length ? `<div style="font-size:10.5px;color:var(--text-faint);margin-top:4px;">No other models exist yet to copy from — this'll fill up once you've saved a few.</div>` : `<div style="font-size:10.5px;color:var(--text-faint);margin-top:4px;">One-time copy, not a live link — it becomes a normal editable hop below, independent of the original.</div>`}
       </div>`;
 
@@ -5133,44 +5159,75 @@
       </div>`;
     }).join('');
 
-    $$('#hop-list [data-clonefrom]').forEach(el => {
-      el.addEventListener('change', e => {
-        const idx = +e.target.dataset.idx;
-        const sourceId = e.target.value;
-        if (!sourceId || !currentModels[sourceId]) return;
-        // Copy just the SOURCE MODEL'S OWN top-level hop (not its whole
-        // fallback chain) into this slot — one hop per pick, so building a
-        // multi-hop bundle out of several existing models means picking
-        // "+ Add fallback hop" and copying a different one into each slot.
-        const src = currentModels[sourceId];
-        const notes = hopState[idx].notes || '';
-        hopState[idx] = {
-          ...emptyHop(),
-          model: src.model || '', provider: src.provider || 'nvidia',
-          reasoningSchema: src.reasoningSchema || '',
-          reasoning: src.reasoning && typeof src.reasoning === 'object' ? JSON.parse(JSON.stringify(src.reasoning)) : {},
-          reasoningFieldOptions: src.reasoningFieldOptions ? JSON.parse(JSON.stringify(src.reasoningFieldOptions)) : {},
-          reasoningFieldKeys: src.reasoningFieldKeys ? JSON.parse(JSON.stringify(src.reasoningFieldKeys)) : {},
-          reasoningUseDefault: src.reasoningUseDefault === true,
-          reasoningLocks: src.reasoningLocks ? JSON.parse(JSON.stringify(src.reasoningLocks)) : {},
-          reasoningOffValue: src.reasoningOffValue || '',
-          reasoningThinkingOff: src.reasoningThinkingOff === true,
-          reasoningFieldEnabled: src.reasoningFieldEnabled ? JSON.parse(JSON.stringify(src.reasoningFieldEnabled)) : {},
-          reasoningFieldTransport: src.reasoningFieldTransport ? JSON.parse(JSON.stringify(src.reasoningFieldTransport)) : {},
-          status: src.status || 'active', kind: src.kind || '', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
-          burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
-          tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
-          freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true, deprecatedReason: src.deprecatedReason || '',
-          retryAsUnlimited: typeof src.retryAsUnlimited === 'boolean' ? String(src.retryAsUnlimited) : '',
-          finishAfterDisconnect: typeof src.finishAfterDisconnect === 'boolean' ? String(src.finishAfterDisconnect) : '',
-          basis: ['points', 'tokens', 'both'].includes(src.basis) ? src.basis : '',
-          maxConcurrent: src.maxConcurrent ?? '',
-          idleTimeoutMs: src.idleTimeoutMs ?? '',
-          notes
-        };
-        normalizeReasoningForSchema(hopState[idx]);
-        renderHopList();
+    const applyCloneFrom = (idx, sourceId) => {
+      if (!sourceId || !currentModels[sourceId]) return;
+      const src = currentModels[sourceId];
+      const notes = hopState[idx].notes || '';
+      hopState[idx] = {
+        ...emptyHop(),
+        model: src.model || '', provider: src.provider || 'nvidia',
+        reasoningSchema: src.reasoningSchema || '',
+        reasoning: src.reasoning && typeof src.reasoning === 'object' ? JSON.parse(JSON.stringify(src.reasoning)) : {},
+        reasoningFieldOptions: src.reasoningFieldOptions ? JSON.parse(JSON.stringify(src.reasoningFieldOptions)) : {},
+        reasoningFieldKeys: src.reasoningFieldKeys ? JSON.parse(JSON.stringify(src.reasoningFieldKeys)) : {},
+        reasoningUseDefault: src.reasoningUseDefault === true,
+        reasoningLocks: src.reasoningLocks ? JSON.parse(JSON.stringify(src.reasoningLocks)) : {},
+        reasoningOffValue: src.reasoningOffValue || '',
+        reasoningThinkingOff: src.reasoningThinkingOff === true,
+        reasoningFieldEnabled: src.reasoningFieldEnabled ? JSON.parse(JSON.stringify(src.reasoningFieldEnabled)) : {},
+        reasoningFieldTransport: src.reasoningFieldTransport ? JSON.parse(JSON.stringify(src.reasoningFieldTransport)) : {},
+        status: src.status || 'active', kind: src.kind || '', poolType: src.poolType || classifyHopClient(src).poolType, privacy: src.privacy || '',
+        burnsOnFail: typeof src.burnsOnFail === 'boolean' ? String(src.burnsOnFail) : '', spendableOverride: src.spendableOverride === true,
+        tpmLimit: src.tpmLimit ?? '', dailyCap: src.dailyCap ?? '', rpm: src.rpm ?? '', tpm: src.tpm ?? '', rpd: src.rpd ?? '', maxTokens: src.maxTokens ?? '', tools: src.tools === false ? 'false' : '', timeoutMs: src.timeoutMs ?? '',
+        freeUntil: src.freeUntil || '', deprecatedOn: src.deprecatedOn || '', deprecatedVerified: src.deprecatedVerified === true, deprecatedReason: src.deprecatedReason || '',
+        retryAsUnlimited: typeof src.retryAsUnlimited === 'boolean' ? String(src.retryAsUnlimited) : '',
+        finishAfterDisconnect: typeof src.finishAfterDisconnect === 'boolean' ? String(src.finishAfterDisconnect) : '',
+        basis: ['points', 'tokens', 'both'].includes(src.basis) ? src.basis : '',
+        maxConcurrent: src.maxConcurrent ?? '',
+        idleTimeoutMs: src.idleTimeoutMs ?? '',
+        notes
+      };
+      normalizeReasoningForSchema(hopState[idx]);
+      renderHopList();
+    };
+    const renderCloneMenu = (idx, q) => {
+      const menu = $(`#hop-list [data-clone-menu="${idx}"]`);
+      if (!menu) return;
+      const needle = String(q || '').trim().toLowerCase();
+      const matches = cloneableIds.filter(mid => {
+        if (!needle) return true;
+        const m = currentModels[mid] || {};
+        return mid.toLowerCase().includes(needle) || String(m.provider || '').toLowerCase().includes(needle) || String(m.model || '').toLowerCase().includes(needle);
       });
+      const shown = matches.slice(0, 25);
+      menu.innerHTML = shown.length
+        ? shown.map(mid => {
+            const m = currentModels[mid] || {};
+            const sub = `${PROVIDER_LABELS[m.provider] || m.provider || ''} • ${m.model || ''}`;
+            return `<button type="button" class="clone-opt" data-clone-pick="${escapeHtml(mid)}" data-idx="${idx}"><span>${escapeHtml(mid)}</span><span class="clone-opt-sub">${escapeHtml(sub)}</span></button>`;
+          }).join('') + (matches.length > 25 ? `<div class="clone-empty">${matches.length - 25} more — keep typing to narrow</div>` : '')
+        : `<div class="clone-empty">No models match "${escapeHtml(q)}"</div>`;
+      menu.hidden = false;
+    };
+    $$('#hop-list [data-clone-search]').forEach(el => {
+      const idx = +el.dataset.idx;
+      el.addEventListener('focus', () => renderCloneMenu(idx, el.value));
+      el.addEventListener('input', () => renderCloneMenu(idx, el.value));
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { const menu = $(`#hop-list [data-clone-menu="${idx}"]`); if (menu) menu.hidden = true; el.blur(); }
+      });
+    });
+    $$('#hop-list [data-clone-menu]').forEach(menu => {
+      menu.addEventListener('mousedown', e => {
+        const btn = e.target.closest('[data-clone-pick]');
+        if (!btn) return;
+        e.preventDefault();
+        applyCloneFrom(+btn.dataset.idx, btn.dataset.clonePick);
+      });
+    });
+    $$('#hop-list [data-clone-search]').forEach(el => {
+      const idx = +el.dataset.idx;
+      el.addEventListener('blur', () => { const menu = $(`#hop-list [data-clone-menu="${idx}"]`); if (menu) menu.hidden = true; });
     });
 
     $$('#hop-list [data-f]').forEach(el => {

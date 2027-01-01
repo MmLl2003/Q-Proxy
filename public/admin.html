@@ -3660,14 +3660,18 @@
   function captureLogAnchor(view) {
     if (!view) return null;
     const vr = view.getBoundingClientRect();
-    const candidates = view.querySelectorAll('.log-line[data-lk], .log-group-head[data-gid]');
-    for (const el of candidates) {
+    // Always prefer a non-sticky .log-line[data-lk] first — .log-group-head is
+    // position:sticky; top:0, so anchoring on it teleports back to the group top!
+    for (const el of view.querySelectorAll('.log-line[data-lk]')) {
       const r = el.getBoundingClientRect();
-      // Matches the row whose body is currently crossing the top of the viewport
-      // — including when scrolled deep inside a giant THINK/REPLY block (r.top < vr.top).
-      if (r.bottom > vr.top + 2 && r.top < vr.bottom) {
-        const attr = el.hasAttribute('data-lk') ? 'data-lk' : 'data-gid';
-        return { attr, val: el.getAttribute(attr), relTop: r.top - vr.top };
+      if (r.bottom > vr.top + 4 && r.top < vr.bottom) {
+        return { attr: 'data-lk', val: el.getAttribute('data-lk'), relTop: r.top - vr.top };
+      }
+    }
+    for (const el of view.querySelectorAll('.log-group-head[data-gid]')) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > vr.top + 4 && r.top < vr.bottom) {
+        return { attr: 'data-gid', val: el.getAttribute('data-gid'), relTop: r.top - vr.top };
       }
     }
     return null;

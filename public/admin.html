@@ -2101,6 +2101,7 @@
     const plain = Object.entries(currentModels).filter(([oid, o]) => oid !== id && o && o.provider === entry.provider && o.model === entry.model && !o.fallback && !hasParams(o)).map(([oid]) => oid).sort();
     return plain.length ? plain[0] : null;
   }
+  const expandedChains = new Set();
   function renderChain(entry, usageIndex, showOrder, entryId, compact) {
     const hops = flattenHops(entry);
     // find which hop was most recently actually used
@@ -2112,7 +2113,9 @@
         if (t > mostRecentTime) { mostRecentTime = t; mostRecentIdx = i; }
       }
     });
-    return hops.map((hop, i) => {
+    const isExpanded = expandedChains.has(entryId);
+    const collapseRest = !compact && hops.length > 1;
+    const renderOne = (hop, i) => {
       const u = usageFor(usageIndex, hop.provider, hop.model);
       const usageStr = USER_MODE ? '' : u ? `${u.count} ok${u.errors ? ', ' + u.errors + ' err' : ''} · ${timeAgo(u.lastUsed)}` : 'no requests yet';
       // "ran out" surfacing: expire stale skip badges so a daily quota hit
@@ -2171,7 +2174,11 @@
         ${renderHopKeyBreakdown(hop, `${entryId}|${i}`)}
         ${renderHopCard(hop)}
       </div>`;
-    }).join('');
+    };
+    if (!collapseRest) return hops.map(renderOne).join('');
+    const restCount = hops.length - 1;
+    const toggleBtn = `<button type="button" class="btn-secondary chain-more-btn" data-chain-id="${escapeHtml(entryId)}" aria-expanded="${isExpanded ? 'true' : 'false'}" style="margin-top:6px;width:100%;font-size:11px;padding:4px 8px;">${isExpanded ? `Hide ${restCount} more ▴` : `and ${restCount} more ▾`}</button>`;
+    return renderOne(hops[0], 0) + (isExpanded ? hops.slice(1).map((h, k) => renderOne(h, k + 1)).join('') : '') + toggleBtn;
   }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2802,6 +2809,12 @@
   }
 
   function bindModelCardEvents() {
+    $$('.chain-more-btn').forEach(btn => btn.addEventListener('click', () => {
+      const cid = btn.getAttribute('data-chain-id');
+      if (expandedChains.has(cid)) expandedChains.delete(cid);
+      else expandedChains.add(cid);
+      renderModels();
+    }));
     $$('.del-btn').forEach(btn => btn.addEventListener('click', onDeleteModel));
     $$('.test-hop-btn').forEach(btn => btn.addEventListener('click', e => { const id = btn.getAttribute('data-test'); openForm(id, currentModels[id], { testHop: Number(btn.getAttribute('data-hop')) }); }));
     $$('.edit-btn').forEach(btn => btn.addEventListener('click', e => openForm(e.target.getAttribute('data-edit'), currentModels[e.target.getAttribute('data-edit')])));

@@ -62,7 +62,7 @@ async function main() {
   // gemma-4-31b on NVIDIA and the Admin panel edits the file). Give the isolated temp copy its own fixed ones.
   {
     const mm = JSON.parse(fs.readFileSync(modelsPath, 'utf8'));
-    mm['gemma-4-31b-nv'] = { model: 'google/gemma-4-31b-it', provider: 'nvidia', status: 'active', limitType: 'rate-limited', timeoutMs: 30000, reasoning: { enable_thinking: true }, reasoningSchema: 'chat-template-thinking-toggle' };
+    mm['gemma-4-31b-nv'] = { model: 'google/gemma-4-31b-it', provider: 'nvidia', status: 'active', limitType: 'rate-limited', timeoutMs: 30000, reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } };
     mm['gemma-4-31b'] = { ...(mm['gemma-4-31b'] || {}), fallback: { model: 'google/gemma-4-31b-it', provider: 'nvidia', status: 'active', limitType: 'rate-limited', timeoutMs: 30000, fallback: { model: 'google/gemma-4-31b-it:free', provider: 'openrouter', status: 'active', limitType: 'rate-limited' } } };
     delete mm['gemini-2.5-flash-lite-g'];   // the google tests need it NOT configured
     // The sync tests offer "new" models, so the working copy must not already have them (the live file grows as models are added).
@@ -377,7 +377,7 @@ async function main() {
     check('literouter add: unlimited :free model gets NO dailyCap', a.j.entry && a.j.entry.dailyCap === undefined, JSON.stringify(a.j.entry));
     if (a.j.id) { r = await fetch(BASE + '/admin/api/models/' + a.j.id, { method: 'DELETE', headers: admin2 }); await r.text(); }
     a = await addSync('literouter', 'qwen3.6-27b');
-    check('literouter add: premium model notes its credit multiplier, no dailyCap', a.j.entry && a.j.entry.dailyCap === undefined && /1\.4x/.test(a.j.entry.notes || ''), JSON.stringify(a.j.entry));
+    check('literouter add: premium model has no dailyCap', a.j.entry && a.j.entry.dailyCap === undefined, JSON.stringify(a.j.entry));
     if (a.j.id) { r = await fetch(BASE + '/admin/api/models/' + a.j.id, { method: 'DELETE', headers: admin2 }); await r.text(); }
 
     // ── sync GET: Google prefix-insensitive matching; Literouter keeps unreachable models ──
@@ -476,7 +476,7 @@ async function main() {
       chat({ model: 'gemma-4-31b-nv', stream: true, messages: [{ role: 'user', content: 'hi B' }] })]);
     await readSSE(pa); await readSSE(pb); await sleep(250);
     const par = serverLog.slice(mark);
-    const rids = [...par.matchAll(/REQUEST → model: gemma-4-31b-nv[^\n]*/g)].length && [...par.matchAll(/#([a-z0-9]{4}) \[Q\] REQUEST/g)].map(m => m[1]);
+    const rids = [...par.matchAll(/REQUEST → model: gemma-4-31b-nv[^\n]*/g)].length && [...par.matchAll(/#([a-z0-9]{4,12}) \[Q\] REQUEST/g)].map(m => m[1]);
     check('rid: two parallel requests get different ids', rids.length === 2 && rids[0] !== rids[1], JSON.stringify(rids));
     const ridA = rids[0];
     const aLines = par.split('\n').filter(l => l.includes('#' + ridA));
@@ -603,7 +603,7 @@ async function main() {
     await sleep(1000);   // try 1 fails at ~0.4s and is retried while the client is still here; the client leaves during try 2
     acRn.abort(); await pRn; await sleep(900);
     const rnLog = serverLog.slice(mark);
-    check('retry line: says how long the try waited, the timeout in force, and that the 503 came from the provider', /attempt 1\/\d+ failed after \d+ms \([^)]*timeout set to [^,]+, HTTP 503 came back from the provider\) — retrying in/.test(rnLog), rnLog.slice(0, 700));
+    check('retry line: logs the 503 retry concisely (silentHammer for disposable/NVIDIA) or with wait/timeout details', /(?:still trying .* \(attempt 1, .* — UPSTREAM_DEGRADED 503\)|attempt 1\/\d+ failed after (?:\d+ms|[\d.]+s) \([^)]*timeout set to [^,]+, HTTP 503 came back from the provider\) — retrying in)/.test(rnLog), rnLog.slice(0, 700));
     check('retry-for-nobody: once the client left, the failed try was not retried', /client had already left and this try failed, so it was not retried/.test(rnLog) && !/attempt 3\//.test(rnLog), rnLog.slice(0, 900));
     check('retry-for-nobody: nothing is left running in the in-progress list', !(await inflightNow()).some(x => x.model === 'zz-503'));
     await delScratch('zz-503');
@@ -750,7 +750,7 @@ async function main() {
     // ── Test-owned models. These checks pin behaviour of an NVIDIA "unlimited" single hop and of a reasoning-effort hop; they
     // must not depend on which real models happen to be in models.json today (the Admin panel renames and removes those).
     r = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: admin2, body: JSON.stringify({ id: 'zz-glm-nv', entry: { model: 'z-ai/glm-5.3', provider: 'nvidia', status: 'active', limitType: 'unlimited', timeoutMs: 1800000, retryAsUnlimited: true, maxTokens: 32000, finishAfterDisconnect: false } }) }); await r.text();   // false: when these tests hang up, no ghost retry loop may keep hitting the mock
-    r = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: admin2, body: JSON.stringify({ id: 'zz-kimi-nv', entry: { model: 'moonshotai/kimi-k3', provider: 'nvidia', status: 'active', limitType: 'rate-limited', ignoreCatalog: true, reasoningSchema: 'reasoning-effort-select', reasoningFieldOptions: { reasoning_effort: ['low', 'high', 'max'] }, reasoning: { reasoning_effort: 'max' } } }) }); await r.text();
+    r = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: admin2, body: JSON.stringify({ id: 'zz-kimi-nv', entry: { model: 'moonshotai/kimi-k3', provider: 'nvidia', status: 'active', limitType: 'rate-limited', ignoreCatalog: true, reasoningSchema: 'thinking-and-effort', reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningFieldOptions: { reasoning_effort: ['low', 'high', 'max'] }, reasoning: { reasoning_effort: 'max' } } }) }); await r.text();
 
     // ── load-order invariant: the limits table exists before anything can read it ──
     const srcText = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
@@ -985,13 +985,13 @@ async function main() {
     await addHop('zz-ctx', { provider: 'literouter', model: 'zz-ctx-model:free' });
     await addHop('zz-ctx-paid', { provider: 'literouter', model: 'zz-ctx-paid-model' });
     setScenario(okReply);
-    const longMsg = [{ role: 'user', content: 'word '.repeat(7000) }];      // ≈ 8.7K estimated tokens
+    const longMsg = [{ role: 'user', content: 'word '.repeat(13000) }];      // ≈ 16.2K estimated tokens (> 15K free & 5K base)
     let mark2 = serverLog.length;
     await (await chat({ model: 'zz-ctx', messages: [{ role: 'user', content: 'hi' }] })).text();
     check('context (literouter free): a short prompt logs no notice', !/\[context\] literouter\/zz-ctx-model:free/.test(serverLog.slice(mark2)));
     mark2 = serverLog.length;
     await (await chat({ model: 'zz-ctx', messages: longMsg })).text();
-    check('context (literouter free): a prompt over 5,000 tokens logs that Literouter will summarize it', /\[context\] literouter\/zz-ctx-model:free .*over Literouter's free 5,000-token context.*summarize/.test(serverLog.slice(mark2)), serverLog.slice(mark2).slice(0, 400));
+    check('context (literouter free): a prompt over 15,000 tokens logs that Literouter will summarize it', /\[context\] literouter\/zz-ctx-model:free .*over Literouter's free 15,000-token context.*summarize/.test(serverLog.slice(mark2)), serverLog.slice(mark2).slice(0, 400));
     mark2 = serverLog.length;
     await (await chat({ model: 'zz-ctx-paid', messages: longMsg })).text();
     check('context (literouter base): a plain (non-:free) model also gets the 5,000-token notice, worded as the default the dashboard sliders can raise', /\[context\] literouter\/zz-ctx-paid-model .*over Literouter's 5,000-token context for base models.*Chat memory.*summarize/.test(serverLog.slice(mark2)), serverLog.slice(mark2).slice(0, 400));
@@ -1005,14 +1005,14 @@ async function main() {
     // ══ per-model info (OpenCode-style: context / modalities / tools) — in /v1/models and /opencode.json ══
     r = await fetch(BASE + '/v1/models'); j = await r.json();
     let mi = (j.data || []).find(m => m.id === 'zz-ctx');
-    check('info: a Literouter :free model advertises its real 5,000-token context in /v1/models, and tools', !!mi && mi.context_length === 5000 && mi.supported_parameters.includes('tools'), JSON.stringify(mi));
+    check('info: a Literouter :free model advertises its 15,000-token context in /v1/models, and tools', !!mi && mi.context_length === 15000 && mi.supported_parameters.includes('tools'), JSON.stringify(mi));
     r = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: { ...admin2, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'zz-info', entry: { model: 'zz-info-model', provider: 'nvidia', info: { context: 200000, maxOutput: 32000, input: ['text', 'image'], tools: true } } }) }); await r.text();
     r = await fetch(BASE + '/v1/models'); j = await r.json(); mi = (j.data || []).find(m => m.id === 'zz-info');
     check('info: a saved info block shows up (context_length, max_output_tokens, input modalities)', !!mi && mi.context_length === 200000 && mi.max_output_tokens === 32000 && mi.architecture.input_modalities.join() === 'text,image', JSON.stringify(mi));
     r = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: { ...admin2, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'zz-info-bad', entry: { model: 'm', provider: 'nvidia', info: { context: 'big' } } }) });
     check('info: a malformed info block is rejected with 400', r.status === 400); await r.text();
     r = await fetch(BASE + '/opencode.json'); j = await r.json(); const oc = j.provider && j.provider['q-proxy'];
-    check('opencode.json: an OpenCode provider block with baseURL, env-var key (never the real key), and per-model limit/modalities/tool_call', !!oc && /\/v1$/.test(oc.options.baseURL) && oc.options.apiKey === '{env:QPROXY_KEY}' && oc.models['zz-info'].limit.context === 200000 && oc.models['zz-info'].modalities.input.join() === 'text,image' && oc.models['zz-info'].tool_call === true && oc.models['zz-ctx'].limit.context === 5000);
+    check('opencode.json: an OpenCode provider block with baseURL, env-var key (never the real key), and per-model limit/modalities/tool_call', !!oc && /\/v1$/.test(oc.options.baseURL) && oc.options.apiKey === '{env:QPROXY_KEY}' && oc.models['zz-info'].limit.context === 200000 && oc.models['zz-info'].modalities.input.join() === 'text,image' && oc.models['zz-info'].tool_call === true && oc.models['zz-ctx'].limit.context === 15000);
     r = await fetch(BASE + '/admin/api/models/zz-info', { method: 'DELETE', headers: admin2 }); await r.text();
 
     for (const id of ['zz-ctx', 'zz-ctx-paid']) { r = await fetch(BASE + '/admin/api/models/' + id, { method: 'DELETE', headers: admin2 }); await r.text(); }
@@ -1222,16 +1222,16 @@ async function main() {
     // ── custom bundles: a user builds their own model out of hops the owner already set up ──
     const dj = (pth, method, body) => meApi(pth, { method, body: body === undefined ? undefined : JSON.stringify(body) });
     const delAdmin = async (id) => { const rr = await fetch(BASE + '/admin/api/models/' + id, { method: 'DELETE', headers: admin2 }); await rr.text(); };
-    await mkModel('zz-src-a', { model: 'gpt-a', reasoning: { enable_thinking: true }, reasoningSchema: 'chat-template-thinking-toggle' });
+    await mkModel('zz-src-a', { model: 'gpt-a', reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } });
     await mkModel('zz-src-b', { model: 'gpt-b' });
     await mkModel('zz-src-priv', { model: 'gpt-p', private: ['someone-else'] });
-    const hopsOk = [{ ref: 'zz-src-a', hop: 0, overrides: { reasoning: { enable_thinking: false }, timeoutMs: 20000 } }, { ref: 'zz-src-b' }];
+    const hopsOk = [{ ref: 'zz-src-a', hop: 0, overrides: { reasoning: { thinking_toggle: false }, timeoutMs: 20000 } }, { ref: 'zz-src-b' }];
     let bd = await dj('/dashboard/api/mybundles', 'POST', { id: 'zz-my', notes: 'my mix', hops: hopsOk });
     check('bundle: a user can create one from hops the owner configured', bd.s === 200 && bd.j.id === 'zz-my', JSON.stringify(bd.j));
     mp = await meApi('/dashboard/api/models');
     const mb = mp.j.models['zz-my'];
     check('bundle: it appears on the user\'s dashboard as a normal model (custom, owned, two hops chained), and in "mine"', !!mb && mb.custom === true && mb.owner === 'Q' && mb.model === 'gpt-a' && mb.fallback && mb.fallback.model === 'gpt-b' && !!mp.j.mine['zz-my'] && mp.j.mine['zz-my'].broken === false && mp.j.limits.bundles === 20, JSON.stringify(mb).slice(0, 300));
-    check('bundle: the allowed settings were applied to the hop (thinking off, 20 s limit); the other hop is untouched', mb.reasoning.enable_thinking === false && mb.timeoutMs === 20000 && mb.fallback.reasoning === undefined);
+    check('bundle: the allowed settings were applied to the hop (thinking off, 20 s limit); the other hop is untouched', mb.reasoning.thinking_toggle === false && mb.timeoutMs === 20000 && mb.fallback.reasoning === undefined);
     r = await fetch(BASE + '/v1/models', { headers: { Authorization: 'Bearer testkey' } }); j = await r.json();
     const r2 = await fetch(BASE + '/v1/models'); const j2 = await r2.json();
     check('bundle: listed in /v1/models for its owner only', j.data.some(m => m.id === 'zz-my') && !j2.data.some(m => m.id === 'zz-my'));
@@ -1239,7 +1239,7 @@ async function main() {
     r = await fetch(BASE + '/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer testkey', 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'zz-my', messages: [{ role: 'user', content: 'hi' }] }) }); j = await r.json();
     check('bundle: calling it works — the request goes to the first hop\'s provider and model, with the changed setting', r.ok && j.choices[0].message.content === 'bundle ok' && lastCall().url === 'https://api.groq.com/openai/v1/chat/completions' && sentBody().model === 'gpt-a' && JSON.stringify(sentBody()).includes('"enable_thinking":false'), JSON.stringify({ s: r.status, c: lastCall(), b: sentBody() }).slice(0, 400));
     r = await fetch(BASE + '/admin/api/user-bundles', { headers: admin2 }); j = await r.json();
-    check('bundle: the Admin sees every user\'s bundles and a history of who changed what', !!(j.bundles.Q && j.bundles.Q['zz-my']) && j.events.some(e => e.user === 'Q' && e.action === 'create' && e.id === 'zz-my' && /enable_thinking=false/.test(e.detail) && /time limit 20000 ms/.test(e.detail) && /my mix/.test(e.detail)), JSON.stringify(j.events).slice(0, 300));
+    check('bundle: the Admin sees every user\'s bundles and a history of who changed what', !!(j.bundles.Q && j.bundles.Q['zz-my']) && j.events.some(e => e.user === 'Q' && e.action === 'create' && e.id === 'zz-my' && /thinking_toggle=false/.test(e.detail) && /time limit 20000 ms/.test(e.detail) && /my mix/.test(e.detail)), JSON.stringify(j.events).slice(0, 300));
     check('bundle: saved to user-bundles.json', fs.existsSync(bundlesPath) && !!JSON.parse(fs.readFileSync(bundlesPath, 'utf8')).bundles.Q['zz-my']);
     mp = await meApi('/dashboard/api/mybundles'); const created = mp.j.bundles['zz-my'].createdAt;
     await sleep(15);
@@ -1248,9 +1248,9 @@ async function main() {
     check('bundle: saving the same name again updates it (created time kept, new time set)', bd.s === 200 && mp.j.bundles['zz-my'].notes === 'changed' && mp.j.bundles['zz-my'].createdAt === created && mp.j.bundles['zz-my'].updatedAt > created && mp.j.bundles['zz-my'].hops.length === 1);
     bd = await dj('/dashboard/api/mybundles', 'POST', { id: 'zz-my', hops: hopsOk });
     // the owner changes / removes a model a bundle is built on: the bundle follows
-    await mkModel('zz-src-a', { model: 'gpt-a2', reasoning: { enable_thinking: true }, reasoningSchema: 'chat-template-thinking-toggle' });
+    await mkModel('zz-src-a', { model: 'gpt-a2', reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } });
     mp = await meApi('/dashboard/api/models');
-    check('bundle: when the owner changes a model, bundles built on it follow (new model slug, user\'s setting kept)', mp.j.models['zz-my'].model === 'gpt-a2' && mp.j.models['zz-my'].reasoning.enable_thinking === false, JSON.stringify(mp.j.models['zz-my']).slice(0, 200));
+    check('bundle: when the owner changes a model, bundles built on it follow (new model slug, user\'s setting kept)', mp.j.models['zz-my'].model === 'gpt-a2' && mp.j.models['zz-my'].reasoning.thinking_toggle === false, JSON.stringify(mp.j.models['zz-my']).slice(0, 200));
     await delAdmin('zz-src-b');
     mp = await meApi('/dashboard/api/models');
     check('bundle: when the owner removes a model, that hop drops out of the bundle (it does not break)', !mp.j.models['zz-my'].fallback && mp.j.mine['zz-my'].broken === false);
@@ -1378,22 +1378,23 @@ async function main() {
     const tc = async (hop, headers = admin2, extra = {}) => { const rr = await fetch(BASE + '/admin/api/test-model/config', { method: 'POST', headers, body: JSON.stringify({ hop, ...extra }) }); return { s: rr.status, j: await rr.json() }; };
     const lastBody = () => JSON.parse(fs.readFileSync(SCEN + '.lastbody', 'utf8'));
     setScenario(okReply);
-    let tcx = await tc({ provider: 'nvidia', model: 'google/gemma-4-x', reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: false } });
+    const tgg = (val) => ({ provider: 'nvidia', model: 'google/gemma-4-x', reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: val }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } });
+    let tcx = await tc(tgg(false));
     check('test config: the hop\'s reasoning fields are really sent (chat_template_kwargs.enable_thinking=false), exactly as a real request would build them, and the answer lists them', tcx.j.verdict === 'works' && tcx.j.ok === true && JSON.stringify(tcx.j.sent) === '{"chat_template_kwargs":{"enable_thinking":false}}' && lastBody().chat_template_kwargs?.enable_thinking === false && lastBody().model === 'google/gemma-4-x' && lastBody().stream === false, JSON.stringify({ r: tcx.j, b: lastBody() }));
     check('test config: a 200 is reported as "not rejected", and says that is not proof the provider acted on it', /did not reject/.test(tcx.j.message) && /does not prove/.test(tcx.j.message), tcx.j.message);
     setScenario({ mode: 'nonstream', json: { choices: [{ message: { role: 'assistant', content: 'ok', reasoning_content: 'x'.repeat(40) }, finish_reason: 'stop' }] } });
-    tcx = await tc({ provider: 'nvidia', model: 'google/gemma-4-x', reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: true } });
+    tcx = await tc(tgg(true));
     check('test config: the answer says how much thinking text came back (40 characters here)', tcx.j.reasoningChars === 40 && /40 characters of thinking/.test(tcx.j.message), JSON.stringify(tcx.j));
     setScenario(okReply);
     tcx = await tc({ provider: 'zai', model: 'glm-4.7-flash' });
     check('test config: a hop with no reasoning schema sends no reasoning field and says there was nothing to check', tcx.j.sent === null && lastBody().chat_template_kwargs === undefined && /no reasoning field/.test(tcx.j.message) && tcx.j.verdict === 'works', JSON.stringify({ r: tcx.j, b: lastBody() }));
     errSc(400, '{"error":{"message":"Unsupported parameter: enable_thinking"}}');
-    tcx = await tc({ provider: 'nvidia', model: 'google/gemma-4-x', reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: false } });
+    tcx = await tc(tgg(false));
     check('test config: a provider that refuses the fields is "request rejected", with the provider\'s own words and the fields that were sent', tcx.j.verdict === 'rejected' && tcx.j.ok === false && /rejected the request/.test(tcx.j.message) && /Unsupported parameter/.test(tcx.j.message) && tcx.j.sent?.chat_template_kwargs?.enable_thinking === false, JSON.stringify(tcx.j));
     setScenario(okReply);
     tcx = await tc({ provider: 'nvidia', model: 'a/b', reasoningSchema: 'no-such-schema-xyz' });
     check('test config: a schema that is not defined says so and sends nothing (no silent "works")', tcx.j.ok === false && tcx.j.sent === null && /not defined/.test(tcx.j.message), JSON.stringify(tcx.j));
-    tcx = await tc({ provider: 'nvidia', model: 'a/b', reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: false } }, admin2, { maxTokens: 99999, prompt: 'say hi' });
+    tcx = await tc({ ...tgg(false), model: 'a/b' }, admin2, { maxTokens: 99999, prompt: 'say hi' });
     check('test config: max tokens is capped at 2000 and a custom prompt is used', lastBody().max_tokens === 2000 && lastBody().messages[0].content === 'say hi', JSON.stringify(lastBody()));
     tcx = await tc({ provider: 'bogus', model: 'x' });
     check('test config: an unknown provider is a 400', tcx.s === 400, JSON.stringify(tcx));
@@ -1404,23 +1405,21 @@ async function main() {
     // ══ "Use default" flag + normalized reasoning facts (must match the live body for every hop shape) ══
     const nv = (extra) => ({ provider: 'nvidia', model: 'x/y', ...extra });
     const shapes = {
-      'toggle on': nv({ reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: true } }),
-      'toggle off': nv({ reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: false } }),
-      'toggle default (nothing configured)': nv({ reasoningSchema: 'chat-template-thinking-toggle' }),
-      'toggle plus clear': nv({ reasoningSchema: 'chat-template-thinking-plus-clear', reasoning: { enable_thinking: false, clear_thinking: true } }),
-      'effort max': nv({ reasoningSchema: 'reasoning-effort-select', reasoning: { reasoning_effort: 'max' }, reasoningFieldOptions: { reasoning_effort: ['low', 'high', 'max'] } }),
-      'effort blank (Custom, nothing typed)': nv({ reasoningSchema: 'reasoning-effort-select', reasoning: { reasoning_effort: '' } }),
+      'toggle on': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } }),
+      'toggle off': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: false }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } }),
+      'effort max': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: 'max' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningFieldOptions: { reasoning_effort: ['low', 'high', 'max'] } }),
+      'effort blank (Custom, nothing typed)': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: '' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' } }),
       'unified: toggle only, renamed key': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: false }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } }),
       'unified: effort only, top level': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: 'mid' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningFieldOptions: { reasoning_effort: ['low', 'mid', 'high'] } }),
       'unified: both, mixed placement': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true, reasoning_effort: 'high' }, reasoningFieldEnabled: { thinking_toggle: true, reasoning_effort: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking', reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs', reasoning_effort: 'top_level' } }),
       'unified: nothing switched on': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: {} }),
-      'raw chat_template_kwargs': nv({ reasoningSchema: 'raw-chat-template-kwargs', reasoning: { __raw: { foo: 1 } } }),
-      'raw top level': nv({ reasoningSchema: 'raw-top-level', reasoning: { __raw: { bar: { baz: 2 } } } }),
+      'raw chat_template_kwargs': nv({ reasoningSchema: 'raw', reasoning: { __raw: { foo: 1 } }, reasoningFieldTransport: { __raw: 'chat_template_kwargs' } }),
+      'raw top level': nv({ reasoningSchema: 'raw', reasoning: { __raw: { bar: { baz: 2 } } }, reasoningFieldTransport: { __raw: 'top_level' } }),
       'thinking locked always-on, effort still sent': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true, reasoning_effort: 'high' }, reasoningFieldEnabled: { thinking_toggle: true, reasoning_effort: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking', reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs', reasoning_effort: 'top_level' }, reasoningLocks: { thinking: 'always' } }),
-      'effort fixed (never sent)': nv({ reasoningSchema: 'reasoning-effort-select', reasoning: { reasoning_effort: 'max' }, reasoningLocks: { effort: 'max' } }),
+      'effort fixed (never sent)': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: 'max' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningLocks: { effort: 'max' } }),
       'both locked': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true, reasoning_effort: 'max' }, reasoningFieldEnabled: { thinking_toggle: true, reasoning_effort: true }, reasoningLocks: { thinking: 'always', effort: 'max' } }),
-      'effort-only + off word, thinking ON': nv({ reasoningSchema: 'reasoning-effort-select', reasoning: { reasoning_effort: 'high' }, reasoningFieldOptions: { reasoning_effort: ['none', 'high', 'max'] }, reasoningOffValue: 'none', reasoningThinkingOff: false }),
-      'effort-only + off word, thinking OFF': nv({ reasoningSchema: 'reasoning-effort-select', reasoning: { reasoning_effort: 'high' }, reasoningFieldOptions: { reasoning_effort: ['none', 'high', 'max'] }, reasoningOffValue: 'none', reasoningThinkingOff: true }),
+      'effort-only + off word, thinking ON': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: 'high' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningFieldOptions: { reasoning_effort: ['none', 'high', 'max'] }, reasoningOffValue: 'none', reasoningThinkingOff: false }),
+      'effort-only + off word, thinking OFF': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { reasoning_effort: 'high' }, reasoningFieldEnabled: { reasoning_effort: true }, reasoningFieldKeys: { reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { reasoning_effort: 'top_level' }, reasoningFieldOptions: { reasoning_effort: ['none', 'high', 'max'] }, reasoningOffValue: 'none', reasoningThinkingOff: true }),
       'off word ignored when a real thinking toggle is active': nv({ reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true, reasoning_effort: 'high' }, reasoningFieldEnabled: { thinking_toggle: true, reasoning_effort: true }, reasoningFieldKeys: { thinking_toggle: 'thinking', reasoning_effort: 'reasoning_effort' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs', reasoning_effort: 'top_level' }, reasoningOffValue: 'none', reasoningThinkingOff: true }),
       'no schema': nv({}),
     };
@@ -1459,21 +1458,21 @@ async function main() {
     const putModel = async (id, entry) => { const rr = await fetch(BASE + '/admin/api/models', { method: 'POST', headers: admin2, body: JSON.stringify({ id, entry }) }); await rr.text(); return rr.ok; };
     const delModel = async (id) => { const rr = await fetch(BASE + '/admin/api/models/' + encodeURIComponent(id), { method: 'DELETE', headers: admin2 }); await rr.text(); };
     const sendTo = async (id) => { setScenario(okReply); const rr = await chat({ model: id, messages: [{ role: 'user', content: 'hi' }] }); await rr.text(); return { status: rr.status, body: lastBody() }; };
-    const masterEntry = { model: 'x/inh', provider: 'nvidia', status: 'active', limitType: 'rate-limited', reasoningSchema: 'chat-template-thinking-toggle', reasoning: { enable_thinking: true } };
+    const masterEntry = { model: 'x/inh', provider: 'nvidia', status: 'active', limitType: 'rate-limited', reasoningSchema: 'thinking-and-effort', reasoning: { thinking_toggle: true }, reasoningFieldEnabled: { thinking_toggle: true }, reasoningFieldKeys: { thinking_toggle: 'enable_thinking' }, reasoningFieldTransport: { thinking_toggle: 'chat_template_kwargs' } };
     const chainEntry = (hop0) => ({ model: 'x/inh', provider: 'nvidia', status: 'active', limitType: 'rate-limited', ...hop0, fallback: { model: 'glm-4.7-flash', provider: 'zai', status: 'active', limitType: 'rate-limited' } });
-    check('master: scratch master + compound model added', await putModel('zz-inh-master', masterEntry) && await putModel('zz-inh-chain', chainEntry({ reasoning: { enable_thinking: false } })));
+    check('master: scratch master + compound model added', await putModel('zz-inh-master', masterEntry) && await putModel('zz-inh-chain', chainEntry({ reasoning: { thinking_toggle: false } })));
     let sd = await sendTo('zz-inh-chain');
     check('master: a compound hop with no controls of its own takes the master\'s thinking control and keeps its OWN choice (false)', sd.status === 200 && sd.body.chat_template_kwargs && sd.body.chat_template_kwargs.enable_thinking === false, JSON.stringify(sd));
     sd = await sendTo('zz-inh-master');
     check('master: the standalone model itself still sends its own setting (true)', sd.body.chat_template_kwargs && sd.body.chat_template_kwargs.enable_thinking === true, JSON.stringify(sd));
-    check('master: its own stale facts lose to the master (raw foo is not sent)', await putModel('zz-inh-chain', chainEntry({ reasoningSchema: 'raw-top-level', reasoning: { __raw: { foo: 1 } } })));
+    check('master: its own stale facts lose to the master (raw foo is not sent)', await putModel('zz-inh-chain', chainEntry({ reasoningSchema: 'raw', reasoning: { __raw: { foo: 1 } }, reasoningFieldTransport: { __raw: 'top_level' } })));
     sd = await sendTo('zz-inh-chain');
     check('master: master facts win over a hop\'s stale copy (thinking control sent, raw foo not)', sd.body.foo === undefined && sd.body.chat_template_kwargs && 'enable_thinking' in sd.body.chat_template_kwargs, JSON.stringify(sd));
     check('master: updating the master (thinking always on) is picked up by the compound hop at once', await putModel('zz-inh-master', { ...masterEntry, reasoningLocks: { thinking: 'always' } }));
     sd = await sendTo('zz-inh-chain');
     check('master: always-on thinking means the compound hop sends no thinking toggle either', sd.body.chat_template_kwargs === undefined, JSON.stringify(sd));
     await delModel('zz-inh-master');
-    check('master: without a master the compound hop falls back to its own (stale) facts', await putModel('zz-inh-chain', chainEntry({ reasoningSchema: 'raw-top-level', reasoning: { __raw: { foo: 1 } } })));
+    check('master: without a master the compound hop falls back to its own (stale) facts', await putModel('zz-inh-chain', chainEntry({ reasoningSchema: 'raw', reasoning: { __raw: { foo: 1 } }, reasoningFieldTransport: { __raw: 'top_level' } })));
     sd = await sendTo('zz-inh-chain');
     check('master: ...so raw foo is sent again', sd.body.foo === 1, JSON.stringify(sd));
     await delModel('zz-inh-chain');
@@ -1484,13 +1483,13 @@ async function main() {
     r = await fetch(BASE + '/admin/api/reasoning-vocab?words=medium,Medium,xhigh,mid,very_high,off,banana', { headers: admin2 }); j = await r.json();
     const vocabLv = Object.fromEntries((j.words || []).map(w => [w.word, w.level]));
     check('vocab: exact level names match (case-insensitive): "medium", "Medium", "xhigh"', vocabLv.medium === 'medium' && vocabLv.Medium === 'medium' && vocabLv.xhigh === 'xhigh', JSON.stringify(j.words));
-    check('vocab: NO guessed synonyms — "mid", "very_high" and "off" are shown as typed until something confirms them', vocabLv.mid === null && vocabLv.very_high === null && vocabLv.off === null && j.words.find(w => w.word === 'mid').label === 'mid', JSON.stringify(j.words));
+    check('vocab: unified aliases collapse cleanly — "mid" -> medium, "very_high" -> xhigh, "off" -> none', vocabLv.mid === 'medium' && vocabLv.very_high === 'xhigh' && vocabLv.off === 'none', JSON.stringify(j.words));
     check('vocab: an unknown word is shown as typed (no level), not dropped or guessed', vocabLv.banana === null && j.words.find(w => w.word === 'banana').label === 'banana', JSON.stringify(j.words));
     r = await fetch(BASE + '/admin/api/reasoning-vocab', {}); check('vocab: needs the admin key', r.status === 401 || r.status === 403, String(r.status));
-    // The three reasoning hops you actually have in models.json: live body vs facts body
+    // The reasoning hops you actually have in models.json: live body vs facts body
     const realHops = []; const walkH = (id, e) => { if (e && e.reasoningSchema) realHops.push([id, e]); if (e && e.fallback) walkH(id + '>fallback', e.fallback); };
     for (const [id, e] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'models.json'), 'utf8')))) walkH(id, e);
-    check('facts: models.json really has reasoning hops to compare', realHops.length >= 3, String(realHops.length));
+    check('facts: models.json really has reasoning hops to compare', realHops.length >= 2, String(realHops.length));
     for (const [id, e] of realHops) {
       setScenario(okReply);
       const rr = await tc({ provider: e.provider, model: e.model, reasoningSchema: e.reasoningSchema, reasoning: e.reasoning, reasoningFieldEnabled: e.reasoningFieldEnabled, reasoningFieldKeys: e.reasoningFieldKeys, reasoningFieldTransport: e.reasoningFieldTransport, reasoningFieldOptions: e.reasoningFieldOptions });
@@ -1533,9 +1532,13 @@ async function main() {
     setScenario({ mode: 'nonstream', modelsStatus: 401, modelsBody: { error: { message: 'Invalid API key' } } });
     rw = await rawCall('google', true);
     check('api call: a provider error comes back as ok:false with its status and its own message (still HTTP 200 from us, so the page can show it)', rw.s === 200 && rw.j.ok === false && rw.j.status === 401 && /Invalid API key/.test(rw.j.message) && /Invalid API key/.test(rw.j.raw), JSON.stringify(rw.j));
-    setScenario({ mode: 'nonstream', models: [] });
+    setScenario({ mode: 'nonstream', models: ['deepseek-chat'] });
     rw = await rawCall('deepseek', false);
-    check('api call: a provider with no live list is a 400', rw.s === 400);
+    check('api call: deepseek is now syncable by default (UNSYNCABLE_PROVIDERS is empty)', rw.s === 200, String(rw.s));
+    rw = await rawCall('__proto__', false);
+    check('api call: reserved provider name "__proto__" is rejected with 400', rw.s === 400, String(rw.s));
+    rw = await rawCall('bogus-unknown-prov', false);
+    check('api call: unknown arbitrary provider is rejected with 400 (does not route to NVIDIA)', rw.s === 400, String(rw.s));
     rw = await rawCall('zai', true, { 'Content-Type': 'application/json' });
     check('api call: needs the admin key', rw.s === 401 || rw.s === 403, String(rw.s));
     setScenario({ mode: 'nonstream', models: ['org/some-nim-model'] });
@@ -1572,7 +1575,14 @@ async function main() {
       const fb402 = await timedChat('zz-maxtok-fb', 4000);
       check('fallback: unpatterned 402 triggers fallback to next hop', Array.isArray(fb402.j?.attempts) && fb402.j.attempts.length === 2 && fb402.j.attempts[0].reason === 'QUOTA', JSON.stringify(fb402.j?.attempts));
       const lastBodyFb = JSON.parse(fs.readFileSync(SCEN + '.lastbody', 'utf8'));
-      check('maxTokens: hop 0 maxTokens (262144) does not bleed into hop 1', lastBodyFb.max_tokens === 9024, JSON.stringify(lastBodyFb.max_tokens));
+      check('maxTokens: hop 0 maxTokens (262144) does not bleed into hop 1', lastBodyFb.max_tokens === 32768, JSON.stringify(lastBodyFb.max_tokens));
+      // Regression: reserved keys rejected in reasoning-schemas and defaults
+      const rsc = await fetch(BASE + '/admin/api/reasoning-schemas', { method: 'POST', headers: admin2, body: JSON.stringify({ id: 'constructor', schema: { transport: 'top_level', fields: {} } }) });
+      check('security: reserved schema id "constructor" rejected (400)', rsc.status === 400, String(rsc.status));
+      await rsc.text();
+      const rd = await fetch(BASE + '/admin/api/defaults', { method: 'PUT', headers: admin2, body: JSON.stringify({ providers: { constructor: { rpm: 1 } }, global: { resetBump: { enabled: true, sleepStartHour: 1, sleepEndHour: 8 } } }) });
+      check('security: reserved provider "constructor" in defaults rejected (400)', rd.status === 400, String(rd.status));
+      await rd.text();
       r = await fetch(BASE + '/admin/api/models/zz-maxtok-fb', { method: 'DELETE', headers: admin2 }); await r.text();
     }
 

@@ -303,7 +303,7 @@
      An item with its 🧪 detect panel expanded gets flex-basis:100% so
      it breaks onto its own full-width line for room to work in, while
      everything else around it keeps wrapping normally. */
-  .sync-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 8px; }
+  .sync-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 8px; align-items: start; }
   /* Collapsible tier groups (Literouter sync) */
   .sync-tier { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: rgba(255,255,255,.015); }
   .sync-tier > summary {
@@ -346,7 +346,7 @@
   .sync-item-code { font-family: var(--font-mono); color: var(--text); font-size: 11.5px; word-break: break-all; flex: 1 1 100%; order: 0; }
   .sync-item-info {
     font-size: 10px; color: var(--text-faint); background: rgba(255,255,255,.04);
-    border-radius: 4px; padding: 2px 6px; white-space: nowrap; order: 1; margin-right: auto;
+    border-radius: 4px; padding: 2px 6px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; order: 1; margin-right: auto;
   }
   .sync-item-info.warn { color: var(--warn); background: rgba(230,160,40,.1); }
   .sync-item-btn { border-radius: 6px; font-size: 11px; padding: 3px 8px; white-space: nowrap; order: 2; }
@@ -483,7 +483,7 @@
   .hop .hop-warn-badge { color: #fb7185; font-size: 9.5px; border: 1px solid rgba(251,113,133,.45); border-radius: 4px; padding: 0 5px; white-space: nowrap; cursor: help; }
   .hop .hop-warn-badge[data-kind="turned-paid"] { color: #f59e0b; border-color: rgba(245,158,11,.45); }
   .hop .hop-warn-badge[data-kind="limits-changed"] { color: #60a5fa; border-color: rgba(96,165,250,.45); }
-  .hop .hop-skip-badge { color: #f59e0b; font-size: 9.5px; border: 1px solid rgba(245,158,11,.35); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+  .hop .hop-skip-badge { color: #f59e0b; font-size: 9.5px; border: 1px solid rgba(245,158,11,.35); border-radius: 4px; padding: 0 5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
   .hop .hop-keys { color: var(--text-faint); font-size: 9.5px; white-space: normal; word-break: break-word; }
   .chain-arrow { color: var(--text-faint); padding: 0 6px; font-size: 13px; }
 
@@ -1198,7 +1198,7 @@
 
   <section class="admin-only" id="defaults-section" data-collapse="defaults" data-collapsed-default="1">
     <div class="section-head"><h2>Defaults</h2><span class="count">used when a hop's own field is blank</span></div>
-    <div class="acct-hint" style="margin-bottom:8px;">Blank = keep the built-in value (shown in grey). A value on a single hop always wins. The last row applies to any provider that has no row of its own, including ones you add later. To switch the NVIDIA requests/min cap off, set it above the "huge" requests/min value.</div>
+    <div class="acct-hint" style="margin-bottom:8px;">Blank = keep the built-in value (shown in grey). A value on a single hop always wins. The <b>first row</b> (<code>*</code>) applies to any provider that has no row of its own, including ones you add later. To switch a provider's requests/min cap off, set it above the "huge" requests/min value. <b>Note:</b> Railway hard-closes requests at 15 min (and 5 min idle without keep-alive pings).</div>
     <div id="defaults-body"></div>
     <div class="row mt8">
       <button type="button" class="btn-primary" id="defaults-save">Save defaults</button>
@@ -1212,8 +1212,9 @@
       <h2>Reasoning schemas</h2>
       <span class="count" id="schema-count"></span>
     </div>
+    <div class="acct-hint" style="margin-bottom:8px;"><code>thinking-and-effort</code> is the unified blackbox schema (exact wire keys, transport, and allowed values live per hop). <code>raw</code> is strictly an intermediate per-hop override for nested/provider-specific fields that don't yet fit it.</div>
     <div id="schema-list" class="stack"></div>
-    <button type="button" class="btn-secondary" id="schema-new-btn">+ New schema (raw JSON)</button>
+    <button type="button" class="btn-secondary" id="schema-new-btn">+ New schema (advanced JSON)</button>
     <div id="schema-editor" hidden></div>
   </section>
 
@@ -2122,10 +2123,10 @@
         const usedTs = u.lastUsed ? new Date(u.lastUsed).getTime() : 0;
         if (!Number.isFinite(skipTs) || usedTs > skipTs) return '';
         const reason = String(u.lastSkipReason || '');
-        const isHard = /NOT_FOUND|AUTH|PAID|401|403|404/i.test(reason);
+        const isHard = /NOT_FOUND|AUTH|PAID|401|404|410|billing|model_not_found|no-key/i.test(reason);
         const maxAgeMs = (isHard ? 7 : 1) * 24 * 3600 * 1000;
-        if (Date.now() - skipTs > maxAgeMs) return '';
-        return `<span class="hop-skip-badge" title="${escapeHtml(reason)} · ${u.skips} skip(s) total">⚠ ran out (${escapeHtml(reason || 'skipped')}) · ${timeAgo(u.lastSkipAt)}</span>`;
+        if (Math.max(0, Date.now() - skipTs) > maxAgeMs) return '';
+        return `<span class="hop-skip-badge" title="${escapeHtml(reason)} · ${escapeHtml(String(u.skips))} skip(s) total">⚠ ran out (${escapeHtml(reason || 'skipped')}) · ${timeAgo(u.lastSkipAt)}</span>`;
       })();
       const hw = hopWarnFor(hop);
       // "limits changed" is about THIS hop's numbers: only show it on a hop that really differs from the table.
@@ -2158,8 +2159,8 @@
           ${showOrder ? `<span class="hop-order">#${i + 1}</span>` : ''}
           <span class="hop-provider">${providerModelBadge(hop.provider, hop.model)}<span>${escapeHtml(PROVIDER_LABELS[hop.provider] || hop.provider)}</span></span>
           ${renderCapIcons(hop, hKind)}
-          <span class="badge ${hop.status || 'active'}">${hop.status || 'active'}${hop.status === 'deprecated' && hop.deprecatedVerified ? ' ✓' : ''}</span>
-          <span class="badge tier-${hCls.tier}" title="${escapeHtml(hTierTitle)}">${escapeHtml(hTierText)}</span>
+          <span class="badge ${escapeHtml(hop.status || 'active')}">${escapeHtml(hop.status || 'active')}${hop.status === 'deprecated' && hop.deprecatedVerified ? ' ✓' : ''}</span>
+          <span class="badge tier-${escapeHtml(hCls.tier)}" title="${escapeHtml(hTierTitle)}">${escapeHtml(hTierText)}</span>
           ${hCls.privacy === 'may-train' ? `<span class="badge privacy-train" title="Free tier may log or train on prompts/replies">may-train</span>` : ''}
           ${hop.limitsEstimated ? `<span class="badge privacy-train" title="Unverified limits">??? est. limits</span>` : ''}
           <button type="button" class="test-hop-btn" data-test="${escapeHtml(entryId)}" data-hop="${i}" title="Open this hop's settings with the test area ready">🧪 Test</button>
@@ -2456,7 +2457,7 @@
     if (d.error) return `<div style="margin-top:6px;font-size:11px;color:var(--broken);">${escapeHtml(d.error)}</div>`;
     if (d.noControls) return `<div style="margin-top:6px;font-size:11px;line-height:1.6;background:var(--bg);border-radius:6px;padding:6px 8px;">No reasoning parameter in this example — it will be added with <strong>no reasoning field</strong>.</div>`;
     const lines = [];
-    if (d.toggle) lines.push(`Thinking toggle: <code>${escapeHtml(d.toggle.key)}</code> = <strong>${d.toggle.value}</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.toggle.transport)})</span>`);
+    if (d.toggle) lines.push(`Thinking toggle: <code>${escapeHtml(d.toggle.key)}</code> = <strong>${escapeHtml(String(d.toggle.value))}</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.toggle.transport)})</span>`);
     if (d.effort) lines.push(`Reasoning effort: <code>${escapeHtml(d.effort.key)}</code>${d.effort.guessedKey ? ' <span style="color:var(--text-faint);">(no effort key found — check this)</span>' : ''} = <strong>"${escapeHtml(d.effort.value)}"</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.effort.transport)})</span>, accepted: ${(d.effort.options || []).map(v => escapeHtml(v)).join(', ')}`);
     if (d.special) lines.push(`<span style="color:var(--broken);">Special case</span> — will add as <strong>Raw</strong> with everything detected pasted in.`);
     return `<div style="margin-top:6px;font-size:11px;line-height:1.6;background:var(--bg);border-radius:6px;padding:6px 8px;">${lines.join('<br>')}</div>`;
@@ -2469,7 +2470,8 @@
     const autoBtn = provider === 'nvidia'
       ? `<button type="button" class="sync-item-btn" data-sync-detect-act="auto" data-provider="${provider}" data-model="${escapeHtml(model)}">${st.autoLoading ? 'Fetching…' : '🪄 Auto-fetch from NVIDIA page'}</button>`
       : '';
-    const pageNote = st.pageUrl ? `<div style="font-size:10px;color:var(--text-faint);margin-top:4px;">Fetched from <a href="${escapeHtml(st.pageUrl)}" target="_blank" rel="noopener">${escapeHtml(st.pageUrl)}</a> — this is a scrape of NVIDIA's public docs page, not a real capability API, so double-check it.</div>` : '';
+    const safePageUrl = (typeof st.pageUrl === 'string' && /^https?:\/\//i.test(st.pageUrl)) ? st.pageUrl : '';
+    const pageNote = safePageUrl ? `<div style="font-size:10px;color:var(--text-faint);margin-top:4px;">Fetched from <a href="${escapeHtml(safePageUrl)}" target="_blank" rel="noopener">${escapeHtml(safePageUrl)}</a> — this is a scrape of NVIDIA's public docs page, not a real capability API, so double-check it.</div>` : '';
     return `<div class="field" style="margin-top:6px;background:var(--surface);border:1px dashed var(--border);border-radius:8px;padding:8px 10px;">
       ${autoBtn}
       ${pageNote}
@@ -2582,7 +2584,7 @@
             <div class="sync-item">
               ${infoTags}
               <span class="sync-item-code">${escapeHtml(m)}</span>
-              <button type="button" class="sync-item-btn" data-sync-detect-act="toggle" data-provider="${provider}" data-model="${escapeHtml(m)}" title="Scan docs or paste example code to detect this model's reasoning controls before adding it">🧠 Reasoning</button>
+              <button type="button" class="sync-item-btn" data-sync-detect-act="toggle" data-provider="${escapeHtml(provider)}" data-model="${escapeHtml(m)}" aria-expanded="${st.open ? 'true' : 'false'}" title="Scan docs or paste example code to detect this model's reasoning controls before adding it">🧠 Reasoning</button>
               <button class="sync-item-btn add" data-sync-act="add" data-provider="${provider}" data-model="${escapeHtml(m)}">${scanned ? 'Add with detected config' : 'Add to config'}</button>
             </div>
             ${renderSyncDetectPanel(provider, m)}
@@ -2960,7 +2962,7 @@
     $('#providers').innerHTML = visibleProviders.map(provider => {
       const items = sortModelItems(groups[provider] || []);
       const syncOpen = syncState[provider] && !syncState[provider].loading;
-      const syncBtn = (!isAllTab && !UNSYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${provider}">${syncOpen ? 'Hide catalog' : `Browse ${PROVIDER_LABELS[provider] || provider} catalog`}</button>` : '';
+      const syncBtn = (!isAllTab && !UNSYNCABLE.has(provider)) ? `<button class="sync-btn" data-provider="${escapeHtml(provider)}">${syncOpen ? 'Hide catalog' : `Browse ${escapeHtml(PROVIDER_LABELS[provider] || provider)} catalog`}</button>` : '';
       const cards = items.length ? `<div class="model-cards">${items.map(item => renderModelCard(item)).join('')}</div>` : '';
       return `<div class="provider-group" data-provider="${provider}">
         <div class="provider-group-head">
@@ -3168,7 +3170,19 @@
   const LOG_RECENT_OPEN = 10;
   const logOpenFull = new Set();        // older sections the user opened all the way
   let logRecentSec = new Set();         // keys of the newest sections, rebuilt on every render
-  function logSecState(k) { return logCollapsed.has(k) ? 'collapsed' : logOpenFull.has(k) ? 'open' : /-canary$/.test(k) ? 'collapsed' : logRecentSec.has(k) ? 'open' : 'peek'; }
+  function logSecState(k) {
+    if (logCollapsed.has(k)) return 'collapsed';
+    if (logOpenFull.has(k)) return 'open';
+    const sk = String(k || '');
+    if (sk.startsWith('g:')) {
+      const gid = sk.slice(2);
+      if (gid === 'canary' || gid.endsWith('-canary')) return 'collapsed';
+    } else if (sk.startsWith('e:')) {
+      const erid = sk.slice(2).split('|')[0];
+      if (erid === 'canary' || erid.endsWith('-canary')) return 'collapsed';
+    }
+    return logRecentSec.has(k) ? 'open' : 'peek';
+  }
   function logSecToggle(k) {
     const st = logSecState(k);
     if (st === 'peek') { logCollapsed.add(k); logOpenFull.delete(k); }
@@ -3400,6 +3414,7 @@
     const sel = $('#tester-provider');
     sel.innerHTML = Object.entries(PROVIDER_LABELS).map(([k, v]) => `<option value="${escapeHtml(k)}">${escapeHtml(v)}</option>`).join('');
     let stopFlag = false;
+    let activeAbort = null;
     $('#tester-load').addEventListener('click', async () => {
       try {
         const r = await api('/admin/api/test-model/configured?provider=' + encodeURIComponent(sel.value));
@@ -3408,7 +3423,7 @@
       } catch (e) { $('#tester-count').textContent = e.message; }
     });
     $('#tester-clear').addEventListener('click', () => { $('#tester-results').innerHTML = ''; $('#tester-count').textContent = ''; });
-    $('#tester-stop').addEventListener('click', () => { stopFlag = true; });
+    $('#tester-stop').addEventListener('click', () => { stopFlag = true; try { activeAbort && activeAbort.abort(); } catch (_) {} });
     $('#tester-run').addEventListener('click', async () => {
       const lines = [...new Set($('#tester-models').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean))].slice(0, 60);
       if (!lines.length) { $('#tester-count').textContent = 'Type at least one model id.'; return; }
@@ -3416,10 +3431,11 @@
       stopFlag = false; $('#tester-run').disabled = true; $('#tester-stop').hidden = false;
       const box = $('#tester-results');
       let targets = [];
+      let truncNote = '';
       try {
         const rr = await api('/admin/api/test-model/resolve', { method: 'POST', body: { provider, lines } });
         targets = rr.targets || [];
-        if (rr.truncated) $('#tester-count').textContent = 'only the first 40 are tested';
+        if (rr.truncated) truncNote = ' (capped at first 40)';
       } catch (e) { $('#tester-count').textContent = e.message; $('#tester-run').disabled = false; $('#tester-stop').hidden = true; return; }
       let done = 0;
       const cp = t => `<span class="copyable" data-copy="${escapeHtml(t)}" title="Click to copy">${escapeHtml(t)}</span>`;
@@ -3429,15 +3445,19 @@
         const row = document.createElement('div'); row.className = 'tester-line';
         row.innerHTML = `<span class="tm">${nameHtml}</span><span class="tv tv-pending">testing…</span><span></span><span></span><span class="tx"></span>`;
         box.prepend(row);
-        $('#tester-count').textContent = `testing ${done + 1} of ${targets.length}…`;
+        $('#tester-count').textContent = `testing ${done + 1} of ${targets.length}…${truncNote}`;
         let out;
-        try { out = await api('/admin/api/test-model', { method: 'POST', body: { provider: t.provider, model: t.model, prompt, maxTokens } }); }
-        catch (e) { out = { verdict: 'error', label: 'error', message: e.message }; }
+        activeAbort = new AbortController();
+        try { out = await api('/admin/api/test-model', { method: 'POST', body: { provider: t.provider, model: t.model, prompt, maxTokens }, signal: activeAbort.signal }); }
+        catch (e) {
+          if (stopFlag) { row.remove(); break; }
+          out = { verdict: 'error', label: 'error', message: e.message };
+        } finally { activeAbort = null; }
         const detail = out.reply || out.message || '';
-        row.innerHTML = `<span class="tm">${nameHtml}</span><span class="tv tv-${escapeHtml(out.verdict)}">${escapeHtml(out.label || out.verdict)}</span><span>${providerBadge(t.provider)}${escapeHtml(PROVIDER_LABELS[t.provider] || t.provider)}${out.status ? ' · HTTP ' + out.status : ''}</span><span>${out.ms != null ? out.ms + ' ms' : ''}</span><span class="tx" title="${escapeHtml(detail)}">${escapeHtml(detail.slice(0, 160))}</span>`;
+        row.innerHTML = `<span class="tm">${nameHtml}</span><span class="tv tv-${escapeHtml(out.verdict)}">${escapeHtml(out.label || out.verdict)}</span><span>${providerBadge(t.provider)}${escapeHtml(PROVIDER_LABELS[t.provider] || t.provider)}${out.status ? ' · HTTP ' + escapeHtml(String(out.status)) : ''}</span><span>${out.ms != null ? escapeHtml(String(out.ms)) + ' ms' : ''}</span><span class="tx" title="${escapeHtml(detail)}">${escapeHtml(detail.slice(0, 160))}</span>`;
         done++;
       }
-      $('#tester-count').textContent = stopFlag ? `stopped after ${done} of ${targets.length}` : `${done} tested`;
+      $('#tester-count').textContent = (stopFlag ? `stopped after ${done} of ${targets.length}` : `${done} tested`) + truncNote;
       $('#tester-run').disabled = false; $('#tester-stop').hidden = true;
     });
   })();
@@ -4412,10 +4432,16 @@
       root.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">No schemas defined yet.</div>';
       return;
     }
-    root.innerHTML = entries.map(([id, schema]) => `
+    root.innerHTML = entries.map(([id, schema]) => {
+      const roleBadge = id === 'thinking-and-effort'
+        ? '<span class="badge active" style="margin-left:6px;">Primary blackbox</span>'
+        : id === 'raw'
+          ? '<span class="badge tier-budgeted" style="margin-left:6px;">Intermediate override</span>'
+          : '';
+      return `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
         <div>
-          <div style="font-family:var(--font-mono);font-size:12.5px;">${escapeHtml(id)}</div>
+          <div style="font-family:var(--font-mono);font-size:12.5px;">${escapeHtml(id)}${roleBadge}</div>
           <div style="font-size:11px;color:var(--text-faint);">${escapeHtml(schema.label || '')} — ${escapeHtml(schema.transport || '')} — fields: ${escapeHtml(Object.keys(schema.fields || {}).join(', ') || 'none')}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -4423,8 +4449,8 @@
           <button type="button" class="btn-secondary schema-dup-btn" data-id="${escapeHtml(id)}">Duplicate</button>
           <button type="button" class="hop-mini-btn remove schema-del-btn" data-id="${escapeHtml(id)}" title="Delete">✕</button>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
 
     $$('.schema-edit-btn', root).forEach(b => b.addEventListener('click', () => openSchemaEditor(b.dataset.id, reasoningSchemas[b.dataset.id], false)));
     $$('.schema-dup-btn', root).forEach(b => b.addEventListener('click', () => openSchemaEditor(b.dataset.id + '-copy', reasoningSchemas[b.dataset.id], true)));
@@ -4442,7 +4468,7 @@
     panel.hidden = false;
     const bodyJson = JSON.stringify(schema || {
       label: '', description: '', transport: 'chat_template_kwargs',
-      fields: { enable_thinking: { label: 'Thinking', type: 'boolean', default: true } }
+      fields: { thinking_toggle: { label: 'Thinking', type: 'boolean', default: true, enabledByDefault: false, keyPerHop: true, transportPerHop: true } }
     }, null, 2);
     panel.innerHTML = `
       <div class="form-grid" style="margin-top:10px;">
@@ -4462,6 +4488,7 @@
       const status = $('#schema-editor-status');
       const newId = $('#schema-id-input').value.trim();
       if (!newId) { status.style.color = 'var(--broken)'; status.textContent = 'Schema ID is required.'; return; }
+      if (isNewOrDuplicate && Object.prototype.hasOwnProperty.call(reasoningSchemas, newId) && !confirm(`Overwrite existing schema "${newId}"?`)) return;
       let parsed;
       try { parsed = JSON.parse($('#schema-json-input').value); }
       catch (e) { status.style.color = 'var(--broken)'; status.textContent = 'Invalid JSON: ' + e.message; return; }
@@ -4829,7 +4856,7 @@
       return `<div class="detect-result" style="margin-top:10px;font-size:11.5px;line-height:1.7;background:var(--bg);border-radius:6px;padding:8px 10px;">${lines.join('<br>')}</div>
       <button type="button" class="btn-primary" style="margin-top:8px;" data-act="detect-apply" data-idx="${i}">Apply: send no reasoning fields</button>`;
     }
-    if (d.toggle) lines.push(`Thinking toggle: <code>${escapeHtml(d.toggle.key)}</code> = <strong>${d.toggle.value}</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.toggle.transport)})</span>`);
+    if (d.toggle) lines.push(`Thinking toggle: <code>${escapeHtml(d.toggle.key)}</code> = <strong>${escapeHtml(String(d.toggle.value))}</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.toggle.transport)})</span>`);
     if (d.effort) lines.push(`Reasoning effort: <code>${escapeHtml(d.effort.key)}</code>${d.effort.guessedKey ? ' <span style="color:var(--text-faint);">(no effort key found — using values list only, check the key name)</span>' : ''} = <strong>"${escapeHtml(d.effort.value)}"</strong> <span style="color:var(--text-faint);">(via ${escapeHtml(d.effort.transport)})</span>, accepted: ${(d.effort.options || []).map(v => escapeHtml(v)).join(', ')}`);
     if (d.special) lines.push(`<span style="color:var(--broken);">Special case</span> — found field(s) that don't fit a plain toggle/effort shape (${d.extraKeys.map(e => escapeHtml(e.key)).join(', ')}). Applying will switch this hop to the <strong>Raw</strong> schema with everything detected pasted in, instead of forcing it into structured controls.`);
     if (d.effort && !d.effort.guessedKey && (d.effort.options || []).length <= 1) lines.push(`<span style="color:var(--text-faint);">An example shows only ONE value (<code>${escapeHtml(d.effort.value)}</code>); the other values it accepts are not in it — add them in the box above if the page lists them.</span>`);
@@ -5235,7 +5262,7 @@
     const step = (n, txt) => `<div style="font-weight:600;font-size:12px;margin-bottom:6px;">${n} · ${txt}</div>`;
     return `<div class="field test-area" data-test-area="${i}" style="grid-column:1/-1;border:2px solid var(--accent);border-radius:10px;padding:12px;background:var(--surface-2);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong>🧪 Testing ${escapeHtml(h.model || 'this hop')} on ${escapeHtml(PROVIDER_LABELS[h.provider] || h.provider)}</strong>
+        <strong>⚙ Setup &amp; detect — ${escapeHtml(h.model || 'this hop')} on ${escapeHtml(PROVIDER_LABELS[h.provider] || h.provider)}</strong>
         <button type="button" class="hop-mini-btn" data-act="test-close" data-idx="${i}" title="Close the test area">✕</button>
       </div>
       <div style="margin-bottom:12px;">${step('1 + 2', 'Get the provider\'s example and paste it')}${renderDetectPanel(h, i)}
@@ -5320,7 +5347,7 @@
             ${i < hopState.length - 1 ? `<button type="button" class="hop-mini-btn" data-act="down" data-idx="${i}" title="Move later in the chain">↓</button>` : ''}
             ${h.model.trim() ? `<button type="button" class="hop-mini-btn apply-preset-btn" data-idx="${i}" title="Check for a saved known-good config for ${escapeHtml(h.provider)}/${escapeHtml(h.model)} and apply it">🔍</button>` : ''}
             <button type="button" class="hop-mini-btn wide detect-btn" data-idx="${i}" title="${h._masterId ? `What this model has (thinking, effort, locks, keys) is kept once, on "${escapeHtml(h._masterId)}" — this opens it` : 'Admin view: paste the provider\'s example, set the schema, mark thinking always-on or effort fixed'}">${h._masterId ? '⚙ Setup → ' + escapeHtml(h._masterId) : (h._testOpen ? '⚙ Setup (open)' : '⚙ Setup')}</button>
-            ${h.model.trim() ? `<button type="button" class="hop-mini-btn wide cfg-test-btn" data-idx="${i}" title="Send ONE tiny real request to ${escapeHtml(h.provider)} with this hop's reasoning fields exactly as they are on screen (saved or not) and see whether the provider accepts them. Uses one request of its quota.">Test this config</button>` : ''}
+            ${h.model.trim() && !h._testOpen ? `<button type="button" class="hop-mini-btn wide cfg-test-btn" data-idx="${i}" title="Send ONE tiny real request to ${escapeHtml(h.provider)} with this hop's reasoning fields exactly as they are on screen (saved or not) and see whether the provider accepts them. Uses one request of its quota.">🧪 Test</button>` : ''}
             ${(h.reasoningSchema || (h.reasoningLocks && (h.reasoningLocks.thinking || h.reasoningLocks.effort))) && h.model.trim() ? `<button type="button" class="hop-mini-btn save-preset-btn" data-idx="${i}" title="Remember this reasoning config for ${escapeHtml(h.provider)}/${escapeHtml(h.model)} — auto-applied next time you import this exact model">💾</button>` : ''}
             ${hopState.length > 1 ? `<button type="button" class="hop-mini-btn remove" data-act="remove" data-idx="${i}" title="Remove this hop">✕</button>` : ''}
           </span>
@@ -5329,7 +5356,7 @@
           ${cloneRow}
           <div class="field"><label>Model slug</label><input type="text" data-f="model" data-idx="${i}" value="${escapeHtml(h.model)}" placeholder="e.g. z-ai/glm4.7"></div>
           <div class="field"><label>Provider</label><select data-f="provider" data-idx="${i}">${Object.keys(PROVIDER_LABELS).map(p => `<option value="${p}" ${h.provider === p ? 'selected' : ''}>${PROVIDER_LABELS[p]}</option>`).join('')}</select></div>
-          ${h._testOpen ? `<div class="field" style="grid-column:1 / -1;"><label>Reasoning schema</label><select data-f="reasoningSchema" data-idx="${i}">${schemaOptions}</select><div style="font-size:10.5px;color:var(--text-faint);margin-top:3px;">Choose how this model expects reasoning parameters to be sent, or hit 🧪 above to detect it from an example instead. The controls below are generated from that schema.</div></div>` : ''}
+          ${h._testOpen ? `<div class="field" style="grid-column:1 / -1;"><label>Reasoning schema</label><select data-f="reasoningSchema" data-idx="${i}">${schemaOptions}</select><div style="font-size:10.5px;color:var(--text-faint);margin-top:3px;">Choose how this model expects reasoning parameters to be sent, or use ⚙ Setup above to detect it from an example instead. The controls below are generated from that schema.</div></div>` : ''}
           ${h._testOpen ? renderTestArea(h, i) : `${renderReasoningNormal(h, i)}
           ${renderCfgTest(h, i)}`}
           <div class="field"><label>Status</label><select data-f="status" data-idx="${i}">${['active', 'experimental', 'deprecated', 'disabled'].map(st => `<option value="${st}" ${h.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
@@ -5995,11 +6022,34 @@
       if (kind === 'min') return `<td>${durGroup(`data-dp="${escapeHtml(prov)}" data-dk="${k}" data-kind="min"`, mine === undefined ? '' : mine, inh == null ? null : inh)}</td>`;
       const val = mine === undefined ? '' : mine;
       const ph = inh == null ? 'none' : inh;
-      return `<td><input type="number" min="0" step="${kind === 'min' ? '0.5' : '1'}" data-dp="${escapeHtml(prov)}" data-dk="${k}" data-kind="${kind}" value="${val}" placeholder="${ph}" style="width:7.5em;"></td>`;
+      return `<td><input type="number" min="1" step="${kind === 'min' ? '0.5' : '1'}" data-dp="${escapeHtml(prov)}" data-dk="${k}" data-kind="${kind}" value="${escapeHtml(String(val))}" placeholder="${escapeHtml(String(ph))}" style="width:7.5em;"></td>`;
     };
+    const rb = (saved.global && saved.global.resetBump) || {};
+    const rbEnabled = rb.enabled !== false;
+    const rbTz = rb.tzOffsetMinutes != null ? rb.tzOffsetMinutes : 60;
+    const rbTzLbl = `UTC${rbTz >= 0 ? '+' : ''}${(rbTz / 60).toFixed(rbTz % 60 ? 1 : 0)}`;
+    const railwayWarn = Number((saved.providers['*'] || {}).timeoutMs || 0) > 900000 || Number((saved.global || {}).patientTimeoutMs || 0) > 900000
+      ? `<div class="sync-partial-note" style="margin-top:8px;">⚠ One or more waits exceed Railway's 15 min hard request cutoff — Railway will close the connection at 15 min even with keep-alive pings.</div>` : '';
     box.innerHTML = `<div style="overflow-x:auto;"><table class="usage-table"><thead><tr><th>Provider</th>${DEF_FIELDS.map(f => `<th>${escapeHtml(f[1])}</th>`).join('')}</tr></thead><tbody>${names.map(prov => `<tr><td><b>${prov === '*' ? 'Every other / new provider' : escapeHtml(PROVIDER_LABELS[prov] || prov)}</b>${prov === '*' ? '' : `<br><code style="font-size:11px;">${escapeHtml(prov)}</code>`}</td>${DEF_FIELDS.map(f => cell(prov, f)).join('')}</tr>`).join('')}</tbody></table></div>
+      ${railwayWarn}
       <h3 style="margin:14px 0 6px;font-size:13px;">Global</h3>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;">${DEF_GLOBALS.map(([k, label, kind]) => { const mine = (saved.global || {})[k], inh = d.builtin.global[k]; return `<label style="font-size:12px;display:flex;flex-direction:column;gap:4px;">${escapeHtml(label)}${kind === 'min' ? durGroup(`data-dg="${k}" data-kind="min"`, mine === undefined ? '' : mine, inh == null ? null : inh) : `<input type="number" min="0" step="1" data-dg="${k}" data-kind="${kind}" value="${mine === undefined ? '' : mine}" placeholder="${inh}" style="width:12em;">`}</label>`; }).join('')}</div>`;
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">${DEF_GLOBALS.map(([k, label, kind]) => { const mine = (saved.global || {})[k], inh = d.builtin.global[k]; return `<label style="font-size:12px;display:flex;flex-direction:column;gap:4px;">${escapeHtml(label)}${kind === 'min' ? durGroup(`data-dg="${k}" data-kind="min"`, mine === undefined ? '' : mine, inh == null ? null : inh) : `<input type="number" min="1" step="1" data-dg="${k}" data-kind="${kind}" value="${escapeHtml(String(mine === undefined ? '' : mine))}" placeholder="${escapeHtml(String(inh))}" style="width:12em;">`}</label>`; }).join('')}</div>
+      <div style="margin-top:14px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02);">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+          <b style="font-size:12.5px;">Reset bump</b>
+          <span style="font-size:11px;color:var(--text-faint);">promote expiring daily-capped hops before reset (with sleep window subtracted)</span>
+          <label style="font-size:12px;display:flex;align-items:center;gap:5px;margin-left:auto;"><input type="checkbox" data-rb="enabled" data-rb-type="bool" ${rbEnabled ? 'checked' : ''}> Enabled</label>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;">
+          <label style="display:flex;flex-direction:column;gap:3px;">TZ offset min (${escapeHtml(rbTzLbl)})<input type="number" min="-720" max="840" step="15" data-rb="tzOffsetMinutes" value="${escapeHtml(String(rbTz))}" style="width:8em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">Sleep start hr<input type="number" min="0" max="23" step="1" data-rb="sleepStartHour" value="${escapeHtml(String(rb.sleepStartHour != null ? rb.sleepStartHour : 1))}" style="width:6.5em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">Sleep end hr<input type="number" min="0" max="23" step="1" data-rb="sleepEndHour" value="${escapeHtml(String(rb.sleepEndHour != null ? rb.sleepEndHour : 8))}" style="width:6.5em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">Fallback window (m)<input type="number" min="1" max="1440" step="5" data-rb="fallbackWindowMinutes" value="${escapeHtml(String(rb.fallbackWindowMinutes != null ? rb.fallbackWindowMinutes : 60))}" style="width:7.5em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">Early window (m)<input type="number" min="1" max="1440" step="10" data-rb="earlyWindowMinutes" value="${escapeHtml(String(rb.earlyWindowMinutes != null ? rb.earlyWindowMinutes : 180))}" style="width:7.5em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">Full-bar threshold<input type="number" min="0.05" max="1" step="0.05" data-rb="fullBarThreshold" value="${escapeHtml(String(rb.fullBarThreshold != null ? rb.fullBarThreshold : 0.75))}" style="width:7em;"></label>
+          <label style="display:flex;flex-direction:column;gap:3px;">RPM drain mult.<input type="number" min="0.5" max="20" step="0.1" data-rb="rpmDrainMultiplier" value="${escapeHtml(String(rb.rpmDrainMultiplier != null ? rb.rpmDrainMultiplier : 2.5))}" style="width:7em;"></label>
+        </div>
+      </div>`;
   }
   function collectDefaults() {
     const out = { providers: {}, global: {} };
@@ -6018,6 +6068,19 @@
       if (v === '') return;
       out.global[el.dataset.dg] = v;
     });
+    // Preserve existing resetBump and read the Reset bump controls so Save defaults never wipes it!
+    const prevRb = (defaultsData && defaultsData.saved && defaultsData.saved.global && defaultsData.saved.global.resetBump) || null;
+    const rbEls = $$('#defaults-body [data-rb]');
+    if (rbEls.length) {
+      const rb = prevRb ? { ...prevRb } : {};
+      rbEls.forEach(el => {
+        if (el.dataset.rbType === 'bool') rb[el.dataset.rb] = el.checked;
+        else if (el.value !== '') rb[el.dataset.rb] = Number(el.value);
+      });
+      out.global.resetBump = rb;
+    } else if (prevRb) {
+      out.global.resetBump = { ...prevRb };
+    }
     return out;
   }
   async function loadDefaults() {

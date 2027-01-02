@@ -142,6 +142,7 @@ const MIGRATIONS = [
         msg     TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_evt_ts ON event_logs(id DESC);
+      CREATE INDEX IF NOT EXISTS idx_evt_time ON event_logs(ts DESC);
       CREATE INDEX IF NOT EXISTS idx_evt_user_id ON event_logs(user_id, id DESC);
       CREATE INDEX IF NOT EXISTS idx_evt_rid ON event_logs(rid);
       CREATE INDEX IF NOT EXISTS idx_evt_level ON event_logs(level, id DESC);
@@ -159,7 +160,15 @@ const MIGRATIONS = [
         size_bytes INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_pay_user_ts ON request_payloads(user_id, ts DESC);
+      CREATE INDEX IF NOT EXISTS idx_pay_ts ON request_payloads(ts);
       CREATE INDEX IF NOT EXISTS idx_pay_rid ON request_payloads(rid);
+    `,
+  },
+  {
+    version: 2,
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_evt_time ON event_logs(ts DESC);
+      CREATE INDEX IF NOT EXISTS idx_pay_ts ON request_payloads(ts);
     `,
   },
 ];
@@ -295,7 +304,7 @@ function openDatabase(opts = {}) {
     if (!flushTimer) {
       flushTimer = setTimeout(() => {
         flushTimer = null;
-        flush();
+        try { flush(); } catch (err) { logger('ERROR', `[db] scheduled flush failed: ${err.message}`); }
       }, flushIntervalMs);
       if (typeof flushTimer.unref === 'function') flushTimer.unref();
     }
@@ -344,7 +353,11 @@ function openDatabase(opts = {}) {
       }
       db.exec('COMMIT');
     } catch (err) {
-      db.exec('ROLLBACK');
+      try { db.exec('ROLLBACK'); } catch (_) {}
+      // Bound-requeue so a transient lock/busy error doesn't drop rows forever (cap avoids OOM).
+      if (eventQueue.length + events.length <= 20000) eventQueue.unshift(...events);
+      if (reqQueue.length + reqs.length <= 10000) reqQueue.unshift(...reqs);
+      if (payloadQueue.length + payloads.length <= 1000) payloadQueue.unshift(...payloads);
       logger('ERROR', `[db] batch flush failed: ${err.message}`);
       throw err;
     }
@@ -704,29 +717,21 @@ function openDatabase(opts = {}) {
     flush();
     const list = normalizeStringList(users);
     if (!list.length) return 0;
-    const rids = findPrivateRids(list);
     const marks = list.map(() => '?').join(', ');
-    if (!rids.size) {
-      return Number(db.prepare(`SELECT COUNT(*) AS c FROM event_logs WHERE user_id IN (${marks})`).get(...list)?.c || 0);
-    }
-    const rArr = [...rids];
-    const rMarks = rArr.map(() => '?').join(', ');
-    return Number(db.prepare(`SELECT COUNT(*) AS c FROM event_logs WHERE user_id IN (${marks}) OR rid IN (${rMarks})`).get(...list, ...rArr)?.c || 0);
+    return Number(db.prepare(
+      `SELECT COUNT(*) AS c FROM event_logs WHERE user_id IN (${marks}) OR (rid IS NOT NULL AND rid IN (SELECT DISTINCT rid FROM event_logs WHERE rid IS NOT NULL AND user_id IN (${marks})))`
+    ).get(...list, ...list)?.c || 0);
   }
 
   function buildPrivateFilter(q, where, params) {
     const exclUsers = normalizeStringList(q.excludeUsers);
     if (!exclUsers.length) return { privateRids: null };
-    const privRids = findPrivateRids(exclUsers);
     const uMarks = exclUsers.map(() => '?').join(', ');
     params.push(...exclUsers);
     where.push(`(user_id IS NULL OR user_id NOT IN (${uMarks}))`);
-    if (privRids.size > 0) {
-      const rArr = [...privRids];
-      params.push(...rArr);
-      where.push(`(rid IS NULL OR rid NOT IN (${rArr.map(() => '?').join(', ')}))`);
-    }
-    return { privateRids: privRids };
+    params.push(...exclUsers);
+    where.push(`(rid IS NULL OR rid NOT IN (SELECT DISTINCT rid FROM event_logs WHERE rid IS NOT NULL AND user_id IN (${uMarks})))`);
+    return { privateRids: null };
   }
 
   function matchesHiddenText(row, q) {

@@ -1,12 +1,12 @@
 {
   "name": "Q-Proxy",
   "version": "1.0.0",
-  "description": "Q-Proxy — OpenAI-compatible multi-provider LLM router (NVIDIA NIM, Z.AI, Google, OpenRouter, Literouter, MegaNova). Equips every request with whichever provider is still standing.",
+  "description": "Q-Proxy — OpenAI-compatible multi-provider LLM router (NVIDIA NIM, Z.AI, Google, OpenRouter, Literouter, Groq, MegaNova, AMD, CrowLLM, DeepSeek). Equips every request with whichever provider is still standing.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test:check": "node --check server.js && node --check limit-schema.js && node --check model-page-parser.js",
-    "test": "node test/run-tests.js && node test/run-keepalive-tests.js && node test/run-datadir-tests.js && node test/run-private-tests.js"
+    "test:check": "node --check server.js && node --check db.js && node --check limit-schema.js && node --check model-page-parser.js",
+    "test": "node test/run-tests.js && node test/run-db-tests.js && node test/run-keepalive-tests.js && node test/run-datadir-tests.js && node test/run-private-tests.js"
   },
   "dependencies": {
     "express": "^4.22.3",

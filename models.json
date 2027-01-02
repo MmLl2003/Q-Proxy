@@ -66,7 +66,7 @@
     "provider": "google",
     "status": "active",
     "tpmLimit": 14000,
-    "notes": "Bundle built by copying already-defined models in as a starting point (google -> nvidia -> openrouter), then left as-is. Literouter left out on purpose — its Gemma slug's version isn't confirmed to actually be Gemma 4.",
+    "notes": "Bundle built by copying already-defined models in as a starting point (google -> openrouter). Literouter left out on purpose — its Gemma slug's version isn't confirmed to actually be Gemma 4.",
     "rpd": 14400,
     "rpm": 30,
     "tpm": 16000,
@@ -1246,7 +1246,8 @@
     "provider": "nvidia",
     "status": "active",
     "poolType": "unlimited",
-    "limitType": "unlimited",
+    "burnsOnFail": false,
+    "maxTokens": 32000,
     "retryBudgetMs": 300000,
     "notes": "Full GLM-5.3 / GLM-5.3-Flash bundle. Normal order saves scarce pools (nvidia 5m retry -> literouter -> literouter cheap -> crowllm -> amd -> openrouter). Reset-bump promotes expiring daily pools by urgency (remaining / awakeMinutesLeft) before reset.",
     "fallback": {

@@ -88,6 +88,25 @@ const mockAxios = {
       // scenario.modelObjects = full model objects (OpenRouter-style: pricing, context_length, supported_parameters); scenario.models = bare ids
       return { status: 200, data: { data: sc.modelObjects || (sc.models || []).map(id => ({ id })) } };
     }
+    if (/crowllm\.com\/api\/pricing$/.test(url)) {
+      const sc = scenario();
+      if (sc.crowllmPricingStatus) {
+        const err = new Error('Request failed with status code ' + sc.crowllmPricingStatus);
+        err.response = { status: sc.crowllmPricingStatus, data: sc.crowllmPricingBody || 'mock error' };
+        throw err;
+      }
+      const rows = sc.crowllmPricing || [
+        { model_name: 'hy4-flash:free', model_ratio: 0, model_price: 0, enable_groups: ['default'] },
+        { model_name: 'solar-mini4:free', model_ratio: 0, model_price: 0, enable_groups: ['default'] },
+        { model_name: 'glm-5.3-flash:free', model_ratio: 0, model_price: 0, enable_groups: ['default'] },
+        { model_name: 'inkling-2-mini:free', model_ratio: 0.125, model_price: 0, enable_groups: ['default'] },
+      ];
+      return { status: 200, data: { data: rows } };
+    }
+    if (/api\.literouter\.com\/v1\/balance$/.test(url)) {
+      const sc = scenario();
+      return { status: 200, data: sc.literouterBalance || { plan: 'basic', verified: true, spendable: 50, daily: { limit: 50, used: 0, remaining: 50 }, free: { hourly: { limit: 200, used: 0, remaining: 200 }, four_hour: { limit: 600, used: 0, remaining: 600 }, per_model: [] } } };
+    }
     throw new Error('mock: unexpected GET ' + url);
   },
   put: async (url) => { throw new Error('mock: unexpected PUT ' + url); },

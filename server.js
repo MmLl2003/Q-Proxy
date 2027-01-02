@@ -56,7 +56,7 @@ function log(level, msg, target = 'both', rid = null, user = null) {
     }
   }
 }
-function newRequestId() { return Math.random().toString(36).slice(2, 6).padEnd(4, '0'); }
+function newRequestId() { return require('crypto').randomBytes(4).toString('hex'); }
 // A log() bound to one request id. Used by shadowing `const log = logWith(rid)`
 // at the top of a request-scoped function, so none of its call sites change.
 function logWith(rid, user = null) { return (level, msg, target = 'both') => log(level, msg, target, rid, user); }
@@ -355,28 +355,43 @@ function amdPointsSnapshot() {
 const openrouterModelMeta = {}; // { "z-ai/glm-5.3:free": { contextLength, maxOut, prompt, completion, cacheRead, request, input, output, tools, reasoning } }
 const literouterLiveMeta = {};  // { "glm-5.3-flash:free": { plan, free, credits, limit, context, maxOutput, input, output, tools, reasoning, type, uncensored } }
 let literouterMetaLastSyncAt = 0;
-const crowllmPricingCache = { byModel: {}, fetchedAt: 0 };
+const crowllmPricingCache = { byModel: Object.create(null), fetchedAt: 0 };
+let crowllmPricingInFlight = null;
+function parseStrictFinite(v) {
+  if (v === null || v === undefined || typeof v === 'boolean') return null;
+  if (typeof v === 'string' && v.trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 async function refreshCrowllmPricing(force = false) {
   if (!force && crowllmPricingCache.fetchedAt && Date.now() - crowllmPricingCache.fetchedAt < 60 * 1000) return true;
-  try {
-    const r = await axios.get('https://crowllm.com/api/pricing', { timeout: 15000 });
-    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
-    const next = {};
-    for (const row of rows) {
-      if (!row?.model_name) continue;
-      next[row.model_name] = {
-        ratio: Number(row.model_ratio) || 0,
-        price: Number(row.model_price) || 0,
-        groups: Array.isArray(row.enable_groups) ? row.enable_groups : [],
-      };
+  if (crowllmPricingInFlight) return crowllmPricingInFlight;
+  crowllmPricingInFlight = (async () => {
+    try {
+      const r = await axios.get('https://crowllm.com/api/pricing', { timeout: 15000 });
+      const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+      const next = Object.create(null);
+      for (const row of rows) {
+        if (!row?.model_name) continue;
+        const ratio = parseStrictFinite(row.model_ratio);
+        const price = parseStrictFinite(row.model_price);
+        next[row.model_name] = {
+          ratio: ratio == null ? NaN : ratio,
+          price: price == null ? NaN : price,
+          groups: Array.isArray(row.enable_groups) ? row.enable_groups : [],
+        };
+      }
+      crowllmPricingCache.byModel = next;
+      crowllmPricingCache.fetchedAt = Date.now();
+      return true;
+    } catch (e) {
+      log('WARN', `[crowllm] could not refresh /api/pricing: ${e.message}`);
+      return false;
+    } finally {
+      crowllmPricingInFlight = null;
     }
-    crowllmPricingCache.byModel = next;
-    crowllmPricingCache.fetchedAt = Date.now();
-    return true;
-  } catch (e) {
-    log('WARN', `[crowllm] could not refresh /api/pricing: ${e.message}`);
-    return false;
-  }
+  })();
+  return crowllmPricingInFlight;
 }
 async function verifyCrowllmStillFree(model) {
   const ok = await refreshCrowllmPricing(false);
@@ -385,6 +400,7 @@ async function verifyCrowllmStillFree(model) {
   }
   const p = crowllmPricingCache.byModel[model];
   if (!p) return { allowed: false, reason: 'crowllm-unlisted-in-pricing' };
+  if (!Number.isFinite(p.ratio) || !Number.isFinite(p.price)) return { allowed: false, reason: 'crowllm-pricing-missing' };
   if (p.ratio !== 0 || p.price !== 0) return { allowed: false, reason: `crowllm-turned-paid(ratio=${p.ratio},price=${p.price})` };
   return { allowed: true };
 }
@@ -393,10 +409,16 @@ async function verifyLiterouterUnchanged(providerConfig) {
     await refreshLiterouterMeta();
   }
   const model = providerConfig.model;
+  const expectsFree = String(model || '').endsWith(':free') || !isLiterouterPremium(providerConfig);
+  const metaStale = !literouterMetaLastSyncAt || Date.now() - literouterMetaLastSyncAt > 10 * 60 * 1000;
   const live = literouterLiveMeta[model];
-  if (!live) return { allowed: true }; // unlisted/secret model: don't falsely block manual entries
-  const expectsFree = /:free\b/.test(String(model || '')) || !isLiterouterPremium(providerConfig);
-  if (expectsFree && (!live.free || live.credits > 0)) {
+  if (!live) {
+    // Allow explicit ignoreCatalog opt-in for secret/unlisted entries; otherwise fail closed when live meta is unavailable or stale.
+    if (providerConfig.ignoreCatalog) return { allowed: true };
+    if (expectsFree && metaStale) return { allowed: false, reason: 'literouter-meta-unavailable' };
+    return { allowed: true };
+  }
+  if (expectsFree && (live.free === false || live.credits > 0)) {
     return { allowed: false, reason: `literouter-turned-paid(credits=${live.credits},plan=${live.plan || '?'})` };
   }
   if (live.plan && live.plan !== 'basic' && providerConfig.poolType !== 'paid' && providerConfig.poolType !== 'practically-paid') {
@@ -409,21 +431,21 @@ const groqRateLimits = {}; // { "qwen/qwen3.8-27b": { reqLimit, reqRem, reqReset
 function captureGroqRateHeaders(model, headers) {
   if (!model || !headers) return;
   const get = (k) => headers[k] ?? headers[k.toLowerCase()] ?? (typeof headers.get === 'function' ? headers.get(k) : undefined);
-  const reqLimit = Number(get('x-ratelimit-limit-requests'));
-  const reqRem = Number(get('x-ratelimit-remaining-requests'));
-  const tokLimit = Number(get('x-ratelimit-limit-tokens'));
-  const tokRem = Number(get('x-ratelimit-remaining-tokens'));
-  if (!Number.isFinite(reqLimit) && !Number.isFinite(tokLimit)) return;
+  const reqLimit = parseStrictFinite(get('x-ratelimit-limit-requests'));
+  const reqRem = parseStrictFinite(get('x-ratelimit-remaining-requests'));
+  const tokLimit = parseStrictFinite(get('x-ratelimit-limit-tokens'));
+  const tokRem = parseStrictFinite(get('x-ratelimit-remaining-tokens'));
+  if (reqLimit == null && tokLimit == null) return;
   groqRateLimits[model] = {
-    reqLimit: Number.isFinite(reqLimit) ? reqLimit : (groqRateLimits[model]?.reqLimit ?? null),
-    reqRem: Number.isFinite(reqRem) ? reqRem : (groqRateLimits[model]?.reqRem ?? null),
+    reqLimit: reqLimit != null ? reqLimit : (groqRateLimits[model]?.reqLimit ?? null),
+    reqRem: reqRem != null ? reqRem : (groqRateLimits[model]?.reqRem ?? null),
     reqReset: String(get('x-ratelimit-reset-requests') || groqRateLimits[model]?.reqReset || ''),
-    tokLimit: Number.isFinite(tokLimit) ? tokLimit : (groqRateLimits[model]?.tokLimit ?? null),
-    tokRem: Number.isFinite(tokRem) ? tokRem : (groqRateLimits[model]?.tokRem ?? null),
+    tokLimit: tokLimit != null ? tokLimit : (groqRateLimits[model]?.tokLimit ?? null),
+    tokRem: tokRem != null ? tokRem : (groqRateLimits[model]?.tokRem ?? null),
     tokReset: String(get('x-ratelimit-reset-tokens') || groqRateLimits[model]?.tokReset || ''),
     updatedAt: new Date().toISOString(),
   };
-  markUsageStateDirty();
+  markUsageCountsDirty();
 }
 let literouterBalanceLastSyncAt = 0;
 let literouterBalanceSyncInFlight = false;
@@ -440,38 +462,45 @@ function filteredLiterouterLiveMeta() {
   }
   return out;
 }
+let literouterMetaInFlight = null;
 async function refreshLiterouterMeta() {
   if (!LITEROUTER_KEYS.length) return;
-  try {
-    const r = await axios.get('https://api.literouter.com/v1/models', {
-      headers: { Authorization: `Bearer ${LITEROUTER_KEYS[0]}` }, timeout: 25000,
-    });
-    const rows = Array.isArray(r.data?.data) ? r.data.data : [];
-    let loaded = 0;
-    for (const row of rows) {
-      if (!row?.id) continue;
-      const caps = row.capabilities || {};
-      const lim = row.limit;
-      literouterLiveMeta[row.id] = {
-        plan: row.plan || row.minimum_tier || '',
-        free: Boolean(row.free),
-        credits: Number(row.credits ?? row.model_cost) || 0,
-        limit: (lim !== null && lim !== undefined && Number.isFinite(Number(lim))) ? Number(lim) : null,
-        context: Number(row.context_window) || 0,
-        maxOutput: Number(row.max_output_tokens) || 0,
-        input: Array.isArray(row.input_modalities) ? row.input_modalities.map(String) : null,
-        output: Array.isArray(row.output_modalities) ? row.output_modalities.map(String) : null,
-        tools: typeof caps.tools === 'boolean' ? caps.tools : null,
-        reasoning: typeof caps.reasoning === 'boolean' ? caps.reasoning : null,
-        type: row.type ? String(row.type) : '',
-        uncensored: typeof row.uncensored === 'boolean' ? row.uncensored : null,
-      };
-      loaded++;
+  if (literouterMetaInFlight) return literouterMetaInFlight;
+  literouterMetaInFlight = (async () => {
+    try {
+      const r = await axios.get('https://api.literouter.com/v1/models', {
+        headers: { Authorization: `Bearer ${LITEROUTER_KEYS[0]}` }, timeout: 25000,
+      });
+      const rows = Array.isArray(r.data?.data) ? r.data.data : [];
+      let loaded = 0;
+      for (const row of rows) {
+        if (!row?.id) continue;
+        const caps = row.capabilities || {};
+        const lim = row.limit;
+        literouterLiveMeta[row.id] = {
+          plan: row.plan || row.minimum_tier || '',
+          free: typeof row.free === 'boolean' ? row.free : null,
+          credits: Number(row.credits ?? row.model_cost) || 0,
+          limit: (lim !== null && lim !== undefined && Number.isFinite(Number(lim))) ? Number(lim) : null,
+          context: Number(row.context_window) || 0,
+          maxOutput: Number(row.max_output_tokens) || 0,
+          input: Array.isArray(row.input_modalities) ? row.input_modalities.map(String) : null,
+          output: Array.isArray(row.output_modalities) ? row.output_modalities.map(String) : null,
+          tools: typeof caps.tools === 'boolean' ? caps.tools : null,
+          reasoning: typeof caps.reasoning === 'boolean' ? caps.reasoning : null,
+          type: row.type ? String(row.type) : '',
+          uncensored: typeof row.uncensored === 'boolean' ? row.uncensored : null,
+        };
+        loaded++;
+      }
+      if (loaded) { literouterMetaLastSyncAt = Date.now(); log('INFO', `[literouter] loaded live tier/cost/cap metadata for ${loaded} model(s)`); }
+    } catch (e) {
+      log('WARN', `[literouter] could not refresh /models metadata (falling back to legacy table): ${e.message}`);
+    } finally {
+      literouterMetaInFlight = null;
     }
-    if (loaded) { literouterMetaLastSyncAt = Date.now(); log('INFO', `[literouter] loaded live tier/cost/cap metadata for ${loaded} model(s)`); }
-  } catch (e) {
-    log('WARN', `[literouter] could not refresh /models metadata (falling back to legacy table): ${e.message}`);
-  }
+  })();
+  return literouterMetaInFlight;
 }
 async function refreshLiterouterBalance(force = false) {
   if (!LITEROUTER_KEYS.length || literouterBalanceSyncInFlight) return;
@@ -480,7 +509,7 @@ async function refreshLiterouterBalance(force = false) {
   literouterBalanceLastSyncAt = Date.now();
   try {
     for (let i = 0; i < LITEROUTER_KEYS.length; i++) {
-      const envName = LITEROUTER_KEY_NAMES[i] || `LITEROUTER_KEY_${i + 1}`;
+      const envName = LITEROUTER_KEY_ENTRIES[i]?.envName || `LITEROUTER_KEY_${i + 1}`;
       try {
         const r = await axios.get('https://api.literouter.com/v1/balance', {
           headers: { Authorization: `Bearer ${LITEROUTER_KEYS[i]}` }, timeout: 15000,
@@ -596,7 +625,6 @@ async function refreshOpenRouterKeyQuotas(force = false) {
   if (!force && Date.now() - openrouterLiveSyncAt < 5 * 60 * 1000) return;
   openrouterLiveSyncInFlight = true;
   openrouterLiveSyncAt = Date.now();
-  const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
   try {
     for (let i = 0; i < OPENROUTER_KEYS.length; i++) {
       if (i > 0) await sleep(600);
@@ -605,12 +633,13 @@ async function refreshOpenRouterKeyQuotas(force = false) {
           headers: { Authorization: `Bearer ${OPENROUTER_KEYS[i]}` },
           timeout: 12000
         });
+        const keyToday = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
         const d = r.data?.data || {};
         const fr = d.free_model_daily_requests;
         if (fr && Number.isFinite(Number(fr.used)) && Number.isFinite(Number(fr.limit))) {
           const used = Number(fr.used), limit = Number(fr.limit), remaining = Number(fr.remaining);
-          openrouterKeyLive[i] = { used, limit, remaining: Number.isFinite(remaining) ? remaining : Math.max(0, limit - used), freeTrainingDisabled: d.data_policy?.free_model_training_disabled === true, checkedAt: new Date().toISOString() };
-          openrouterKeyState[i].day = today;
+          openrouterKeyLive[i] = { used, limit, remaining: Number.isFinite(remaining) ? remaining : Math.max(0, limit - used), day: keyToday, freeTrainingDisabled: d.data_policy?.free_model_training_disabled === true, checkedAt: new Date().toISOString() };
+          openrouterKeyState[i].day = keyToday;
           openrouterKeyState[i].count = used; // authoritative live count from OpenRouter
           markUsageStateDirty();
         }
@@ -845,7 +874,7 @@ function literouterPremiumUsage(keyIndex) {
 // the shared 50/day-per-key pool; otherwise it's the free tier's own
 // per-(key,model) dailyCap.
 function literouterFreeLiveBlocked(idx, model) {
-  const envName = LITEROUTER_KEY_NAMES[idx] || `LITEROUTER_KEY_${idx + 1}`;
+  const envName = LITEROUTER_KEY_ENTRIES[idx]?.envName || `LITEROUTER_KEY_${idx + 1}`;
   const b = literouterLiveBalance[envName];
   if (!b) return false;
   if (b.freeHourly && b.freeHourly.limit > 0 && b.freeHourly.remaining <= 0) return true;
@@ -1423,8 +1452,8 @@ function loadModelPresetsFromDisk() {
 // `REASONING_SCHEMAS[x]`/`MODEL_PRESETS[x]` read/write elsewhere in this
 // file keeps working untouched; MODEL_MAPPING is reassigned wholesale on
 // load/reload, same as before.
-const REASONING_SCHEMAS = {};
-const MODEL_PRESETS = {};
+const REASONING_SCHEMAS = Object.create(null);
+const MODEL_PRESETS = Object.create(null);
 let MODEL_MAPPING = Object.create(null);
 
 // Presets are keyed by exact "provider/model" — not a prefix or pattern —
@@ -1605,7 +1634,8 @@ const GITHUB_DEFAULTS_PATH = process.env.GITHUB_DEFAULTS_PATH || 'defaults.json'
 const BUILTIN_DEFAULTS = {
   providers: {
     '*':    { timeoutMs: 300000, idleTimeoutMs: Number(process.env.QP_STREAM_IDLE_MS) || 300000 },
-    nvidia: { rpm: 40, finishAfterDisconnect: true }   // NVIDIA shows ~40 requests/min per account — requests, not tokens
+    nvidia: { rpm: 40, finishAfterDisconnect: true },   // NVIDIA shows ~40 requests/min per account — requests, not tokens
+    amd:    { rpm: AMD_BASE_RPM }
   },
   global: {
     patientTimeoutMs: Number(process.env.QP_PATIENT_TIMEOUT_MS) || 30 * 60 * 1000,
@@ -1621,7 +1651,7 @@ const DEFAULT_PROVIDER_FIELDS = { timeoutMs: [1000, 24 * 3600000], idleTimeoutMs
 const DEFAULT_GLOBAL_FIELDS = { patientTimeoutMs: [1000, 24 * 3600000], detachMaxMs: [1000, 24 * 3600000], bigRpd: [1, 1e9], bigRpm: [1, 1e9], bigTpm: [1, 1e12] };
 // Keeps only valid fields; returns { value, problems }.
 function cleanDefaults(raw) {
-  const out = { providers: {}, global: {} }, problems = [];
+  const out = { providers: Object.create(null), global: Object.create(null) }, problems = [];
   const src = raw && typeof raw === 'object' ? raw : {};
   const take = (target, from, rules, where) => {
     for (const [k, rule] of Object.entries(rules)) {
@@ -1634,8 +1664,8 @@ function cleanDefaults(raw) {
     }
   };
   for (const [prov, vals] of Object.entries(src.providers && typeof src.providers === 'object' ? src.providers : {})) {
-    if (!/^[A-Za-z0-9_.*-]{1,40}$/.test(prov) || prov === '__proto__') { problems.push(`provider name "${prov}" is not valid`); continue; }
-    const t = {}; take(t, vals, DEFAULT_PROVIDER_FIELDS, prov);
+    if (!/^[A-Za-z0-9_.*-]{1,40}$/.test(prov) || isReservedKey(prov)) { problems.push(`provider name "${prov}" is not valid`); continue; }
+    const t = Object.create(null); take(t, vals, DEFAULT_PROVIDER_FIELDS, prov);
     if (Object.keys(t).length) out.providers[prov] = t;
   }
   take(out.global, src.global, DEFAULT_GLOBAL_FIELDS, 'global');
@@ -1644,6 +1674,10 @@ function cleanDefaults(raw) {
     if (typeof rb.enabled === 'boolean') crb.enabled = rb.enabled;
     for (const [k, min, max] of [['tzOffsetMinutes', -720, 840], ['sleepStartHour', 0, 23], ['sleepEndHour', 0, 23], ['fallbackWindowMinutes', 1, 1440], ['earlyWindowMinutes', 1, 1440]]) {
       const n = Number(rb[k]); if (Number.isFinite(n) && n >= min && n <= max) crb[k] = Math.round(n);
+    }
+    if (crb.sleepStartHour != null && crb.sleepEndHour != null && crb.sleepStartHour === crb.sleepEndHour) {
+      problems.push('global.resetBump.sleepStartHour and sleepEndHour cannot be equal');
+      delete crb.sleepStartHour; delete crb.sleepEndHour;
     }
     const ft = Number(rb.fullBarThreshold); if (Number.isFinite(ft) && ft > 0 && ft <= 1) crb.fullBarThreshold = ft;
     const dm = Number(rb.rpmDrainMultiplier); if (Number.isFinite(dm) && dm >= 0.5 && dm <= 20) crb.rpmDrainMultiplier = dm;
@@ -2314,10 +2348,12 @@ function effectiveResetAtForProvider(provider, now, cfg) {
   const tzMs = (Number.isFinite(cfg.tzOffsetMinutes) ? cfg.tzOffsetMinutes : 60) * 60000;
   const sleepStart = Number.isFinite(cfg.sleepStartHour) ? cfg.sleepStartHour : 1;
   const sleepEnd = Number.isFinite(cfg.sleepEndHour) ? cfg.sleepEndHour : 8;
-  const localMs = raw.getTime() + tzMs;
-  const ld = new Date(localMs);
+  if (sleepStart === sleepEnd) return raw;
+  const ld = new Date(raw.getTime() + tzMs);
   const h = ld.getUTCHours();
-  if (h >= sleepStart && h < sleepEnd) {
+  const inSleep = sleepStart < sleepEnd ? (h >= sleepStart && h < sleepEnd) : (h >= sleepStart || h < sleepEnd);
+  if (inSleep) {
+    if (sleepStart > sleepEnd && h < sleepEnd) ld.setUTCDate(ld.getUTCDate() - 1);
     ld.setUTCHours(sleepStart, 0, 0, 0);
     return new Date(ld.getTime() - tzMs);
   }
@@ -2326,26 +2362,29 @@ function effectiveResetAtForProvider(provider, now, cfg) {
 
 function hopDailyQuotaStats(hop) {
   if (!hop || !hop.provider) return null;
-  if (hop.poolType === 'unlimited' || hop.poolType === 'paid' || hop.limitType === 'unlimited') return null;
+  if (hop.poolType === 'unlimited' || hop.poolType === 'paid' || hop.poolType === 'practically-paid' || hop.limitType === 'unlimited') return null;
   const p = hop.provider;
   if (p === 'openrouter') {
-    const keys = OPENROUTER_KEYS.length || 1;
-    const perKey = typeof OPENROUTER_FREE_PER_KEY_DAY === 'number' ? OPENROUTER_FREE_PER_KEY_DAY : 50;
-    const cap = keys * perKey;
+    const keys = OPENROUTER_KEYS.length;
+    if (!keys) return null;
     const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
-    let used = 0;
+    let cap = 0, used = 0;
     for (let i = 0; i < keys; i++) {
       const live = openrouterKeyLive[i];
-      if (live && Number.isFinite(live.used)) used += live.used;
-      else if (openrouterKeyState[i] && openrouterKeyState[i].day === today) used += (openrouterKeyState[i].count || 0);
+      const liveFresh = live && live.day === today && Number.isFinite(live.used);
+      const st = openrouterKeyState[i];
+      const stUsed = (st && st.day === today) ? (st.count || 0) : 0;
+      const keyLimit = (liveFresh && Number.isFinite(live.limit) && live.limit > 0) ? live.limit : OPENROUTER_DAILY_CAP;
+      cap += keyLimit;
+      used += liveFresh ? Math.max(live.used, stUsed) : stUsed;
     }
     return { remaining: Math.max(0, cap - used), cap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) : null };
   }
   if (p === 'google') {
     const cap = Number(hop.rpd) > 0 ? Number(hop.rpd) : 0;
-    if (!cap) return null;
+    const keys = GOOGLE_KEYS.length;
+    if (!cap || !keys) return null;
     const today = pacificDayKey();
-    const keys = GOOGLE_KEYS.length || 1;
     const gModel = normalizeGoogleModelId(hop.model);
     let used = 0;
     for (let i = 0; i < keys; i++) {
@@ -2356,21 +2395,44 @@ function hopDailyQuotaStats(hop) {
     return { remaining: Math.max(0, totalCap - used), cap: totalCap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) * keys : null };
   }
   if (p === 'literouter') {
+    const keys = LITEROUTER_KEYS.length;
+    if (!keys) return null;
+    const today = dayKeyAtUtcHourOffset(LITEROUTER_RESET_UTC_HOUR);
+    if (isLiterouterPremium(hop)) {
+      const totalCap = LITEROUTER_PREMIUM_DAILY_CAP * keys;
+      let used = 0;
+      for (let i = 0; i < keys; i++) {
+        const envName = LITEROUTER_KEY_ENTRIES[i]?.envName;
+        const b = envName && literouterLiveBalance[envName];
+        const st = literouterPremiumKeyState[i];
+        const stUsed = (st && st.day === today) ? (st.count || 0) : 0;
+        used += (b && b.daily && Number.isFinite(b.daily.used)) ? Math.max(b.daily.used, stUsed) : stUsed;
+      }
+      return { remaining: Math.max(0, totalCap - used), cap: totalCap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) * keys : null };
+    }
     const lr = literouterLiveMeta && literouterLiveMeta[hop.model];
     const cap = (lr && Number(lr.limit) > 0) ? Number(lr.limit) : (Number(hop.dailyCap) > 0 ? Number(hop.dailyCap) : 0);
     if (!cap) return null;
-    const keys = LITEROUTER_KEYS.length || 1;
-    const today = dayKeyAtUtcHourOffset(LITEROUTER_RESET_UTC_HOUR);
     let used = 0;
     for (let i = 0; i < keys; i++) {
+      const envName = LITEROUTER_KEY_ENTRIES[i]?.envName;
+      const b = envName && literouterLiveBalance[envName];
+      const pm = b && Array.isArray(b.freePerModel) ? b.freePerModel.find(x => x.model === hop.model) : null;
       const st = literouterKeyState[`${i}|${hop.model}`];
-      if (st && st.day === today) used += (st.count || 0);
+      const stUsed = (st && st.day === today) ? (st.count || 0) : 0;
+      used += (pm && Number.isFinite(pm.used)) ? Math.max(pm.used, stUsed) : stUsed;
     }
     const totalCap = cap * keys;
     return { remaining: Math.max(0, totalCap - used), cap: totalCap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) * keys : null };
   }
   if (p === 'amd' && Number(hop.dailyCap) > 0) {
-    return { remaining: Number(hop.dailyCap), cap: Number(hop.dailyCap), rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) : 4 };
+    const cap = Number(hop.dailyCap);
+    let used = 0;
+    try {
+      const pool = creditPoolUsage('amd', 'AMD_API_KEY', AMD_RESET_UTC_HOUR, cap);
+      if (pool && Number.isFinite(pool.used)) used = pool.used;
+    } catch (_) {}
+    return { remaining: Math.max(0, cap - used), cap, rpm: Number(hop.rpm) > 0 ? Number(hop.rpm) : AMD_BASE_RPM };
   }
   return null;
 }
@@ -2385,12 +2447,13 @@ function awakeMinutesLeft(now, reset, cfg) {
   const startMs = now.getTime() + tzMs;
   const endMs = reset.getTime() + tzMs;
   if (endMs <= startMs) return 0;
+  if (sleepStart === sleepEnd) return (endMs - startMs) / 60000;
   let sleepMs = 0;
   const day = new Date(startMs);
   day.setUTCHours(0, 0, 0, 0);
   for (let d = -1; d <= 2; d++) {
     const sStart = day.getTime() + d * 86400000 + sleepStart * 3600000;
-    const sEnd = sStart + ((sleepEnd - sleepStart + 24) % 24 || 24) * 3600000;
+    const sEnd = sStart + ((sleepEnd - sleepStart + 24) % 24) * 3600000;
     const lo = Math.max(startMs, sStart);
     const hi = Math.min(endMs, sEnd);
     if (hi > lo) sleepMs += (hi - lo);
@@ -2398,7 +2461,7 @@ function awakeMinutesLeft(now, reset, cfg) {
   return Math.max(0, (endMs - startMs - sleepMs) / 60000);
 }
 
-function applyResetBump(providers, log, estTokens = 0) {
+function applyResetBump(providers, log, estTokens = 0, hasTools = false) {
   if (!Array.isArray(providers) || providers.length <= 1) return providers;
   const cfg = (USER_DEFAULTS && USER_DEFAULTS.global && USER_DEFAULTS.global.resetBump) || {};
   if (cfg.enabled === false) return providers;
@@ -2412,6 +2475,8 @@ function applyResetBump(providers, log, estTokens = 0) {
   const normal = [];
   providers.forEach((hop, idx) => {
     if (hop.status && hop.status !== 'active') { normal.push({ hop, idx }); return; }
+    if (hasTools && hop.tools === false) { normal.push({ hop, idx }); return; }
+    if (typeof hopBench !== 'undefined' && hopBench.has(hopBenchKey(hop))) { normal.push({ hop, idx }); return; }
     // Conservative context-trim guard: since we don't know if a cap counts in-only or in+out+cache,
     // don't promote a trimmed/capped hop when estTokens (input + output reserve) exceeds its cap.
     const ctxCap = literouterContextCap(hop);
@@ -2702,7 +2767,8 @@ function effortRank(word) {
   if (!id) return -1;
   const levels = REASONING_VOCAB.levels || [];
   const idx = levels.findIndex(l => l.id === id);
-  return idx;
+  if (idx < 0) return -1;
+  return Number.isFinite(levels[idx].rank) ? levels[idx].rank : idx;
 }
 // Translate any requested effort word (or synonym like mid/veryhigh/ultra) to the closest
 // option actually accepted by a hop. Ties break upward so reasoning isn't silently cut.
@@ -2733,7 +2799,8 @@ function effortToTokenBudget(word, maxTokens) {
   const base = Number.isFinite(lv.tokenBudget) ? lv.tokenBudget : null;
   const mt = Number(maxTokens);
   if (Number.isFinite(mt) && mt > 0 && Number.isFinite(lv.tokenRatio)) {
-    const scaled = Math.max(256, Math.round(mt * lv.tokenRatio));
+    const rawScaled = Math.round(mt * lv.tokenRatio);
+    const scaled = mt >= 256 ? Math.max(256, rawScaled) : Math.max(1, Math.min(mt, rawScaled));
     return base != null ? Math.min(base, scaled) : scaled;
   }
   return base;
@@ -3438,14 +3505,22 @@ function collectDetachedReply(response, stream, idleMs) {
 }
 
 // Dynamic slow-hop bench + background canary probe:
-// If a hop stalls/times out/504s inside a multi-hop chain, skip it on subsequent bundle calls
-// (so replies stay fast) while quietly firing a 1-token background canary at most every 2 min.
-// The instant the canary answers HTTP 200, the hop is automatically back in rotation.
-const HOP_BENCH_TAGS = new Set(['GATEWAY_TIMEOUT', 'TIMEOUT', 'SERVER_ERROR', 'NETWORK']);
+// If a hop stalls/times out/504s/5xxs inside a multi-hop chain, skip it on subsequent bundle calls
+// (so replies stay fast) while quietly firing a background canary at most every 2 min.
+// The instant the canary answers HTTP 200 (or any live call succeeds), it's back in rotation.
+const HOP_BENCH_TAGS = new Set(['GATEWAY_TIMEOUT', 'TIMEOUT', 'UPSTREAM_5XX', 'UPSTREAM_DEGRADED', 'NET_ERROR', 'NET_RESET', 'NET_DNS', 'NET_REFUSED', 'NET_CONFIG']);
 const HOP_BENCH_PROBE_COOLDOWN_MS = 2 * 60 * 1000;
+const HOP_BENCH_TTL_MS = 6 * 60 * 60 * 1000;
+const HOP_BENCH_MAX_CONCURRENT_PROBES = 2;
+let hopBenchActiveProbes = 0;
 const hopBench = new Map(); // "provider|model" -> { since, failures, reason, probing, lastProbeAt }
 function hopBenchKey(hop) { return `${hop.provider}|${hop.model}`; }
+function pruneHopBench() {
+  const cutoff = Date.now() - HOP_BENCH_TTL_MS;
+  for (const [k, v] of hopBench.entries()) if (!v.probing && v.since < cutoff) hopBench.delete(k);
+}
 function markHopBenched(hop, reason, log) {
+  pruneHopBench();
   const k = hopBenchKey(hop);
   const prev = hopBench.get(k);
   const rec = { since: prev ? prev.since : Date.now(), failures: (prev ? prev.failures : 0) + 1, reason: String(reason || 'stall'), probing: prev ? prev.probing : false, lastProbeAt: prev ? prev.lastProbeAt : 0 };
@@ -3458,54 +3533,78 @@ function clearHopBench(hop, log, why) {
   hopBench.delete(k);
   if (typeof log === 'function') log('INFO', `[bench] ${hopLabel(hop)} recovered (${why || 'live 200'}) — back in rotation`);
 }
-function probeBenchedHop(hop, log, reqPayload, rid) {
+async function probeBenchedHop(hop, reqPayload, rid, user) {
   const k = hopBenchKey(hop);
   const rec = hopBench.get(k);
   if (!rec || rec.probing) return;
+  if (hopBenchActiveProbes >= HOP_BENCH_MAX_CONCURRENT_PROBES) return;
   if (Date.now() - rec.lastProbeAt < HOP_BENCH_PROBE_COOLDOWN_MS) return;
   let ep;
-  try { ep = getProviderConfig(hop.provider); } catch (_) { return; }
+  try { ep = getProviderConfigReadOnly(hop.provider); } catch (_) { return; }
   if (!ep || !ep.base || !ep.key) return;
+  const canaryId = rid ? `${rid}-canary` : 'canary';
+  const canaryLog = logWith(canaryId, user || null);
   rec.probing = true;
   rec.lastProbeAt = Date.now();
+  hopBenchActiveProbes++;
   const startedAt = Date.now();
-  const isUnlimited = hop.poolType === 'unlimited' || hop.limitType === 'unlimited';
-  // For unlimited hops (NVIDIA NIM and future unlimited providers), shadow-send the EXACT same
-  // request payload in the background under "<rid>-canary" so we verify real-load health without
-  // delaying the user. For capped/renewable hops, send a tiny 1-token probe to avoid wasting quota.
-  const canaryId = rid ? `${rid}-canary` : 'canary';
-  const body = (isUnlimited && reqPayload && Array.isArray(reqPayload.messages))
-    ? { ...reqPayload, model: hop.model, stream: false }
-    : { model: hop.model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false };
-  const timeoutMs = isUnlimited ? Math.min(Number(hop.timeoutMs) || 300000, 300000) : 20000;
-  const kindLabel = isUnlimited ? `shadow canary #${canaryId}` : `canary #${canaryId}`;
-  if (typeof log === 'function') log('INFO', `[bench] Sending ${kindLabel} to ${hopLabel(hop)} (${isUnlimited ? 'same payload, unlimited' : '1-token probe'})`);
-  axios.post(`${ep.base}/chat/completions`, body, {
-    headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json' },
-    timeout: timeoutMs
-  }).then(r => {
+  const ctl = new AbortController();
+  let timer = null;
+  try {
+    // Safety guards: never spend paid credits on a background canary probe.
+    if (hop.provider === 'crowllm') {
+      const g = await verifyCrowllmStillFree(hop.model);
+      if (!g.allowed) { canaryLog('WARN', `[bench] Canary skipped for ${hopLabel(hop)}: ${g.reason}`); return; }
+    } else if (hop.provider === 'literouter') {
+      const g = await verifyLiterouterUnchanged(hop);
+      if (!g.allowed) { canaryLog('WARN', `[bench] Canary skipped for ${hopLabel(hop)}: ${g.reason}`); return; }
+    }
+    const isUnlimited = typeof isUnlimitedRetryHop === 'function'
+      ? isUnlimitedRetryHop(hop)
+      : (hop.poolType === 'unlimited' || hop.limitType === 'unlimited');
+    let body = (isUnlimited && reqPayload && Array.isArray(reqPayload.messages))
+      ? { ...reqPayload, model: hop.model, stream: false, max_tokens: Math.min(Number(reqPayload.max_tokens) || 32768, 32768) }
+      : { model: hop.model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false };
+    try {
+      const rb = typeof getReasoningBody === 'function' ? getReasoningBody(hop) : null;
+      if (rb && typeof rb === 'object') Object.assign(body, rb);
+    } catch (_) {}
+    if (hop.provider === 'groq' && typeof stripGroqUnsupported === 'function') body = stripGroqUnsupported(body);
+    const timeoutMs = isUnlimited ? Math.min(Number(hop.timeoutMs) || 300000, 300000) : 20000;
+    timer = setTimeout(() => ctl.abort(), timeoutMs);
+    if (typeof timer.unref === 'function') timer.unref();
+    const kindLabel = isUnlimited ? `shadow canary #${canaryId}` : `canary #${canaryId}`;
+    canaryLog('INFO', `[bench] Sending ${kindLabel} to ${hopLabel(hop)} (${isUnlimited ? 'same payload, unlimited' : '1-token probe'})`);
+    const r = await axios.post(`${ep.base}/chat/completions`, body, {
+      headers: { Authorization: `Bearer ${ep.key}`, 'Content-Type': 'application/json' },
+      timeout: timeoutMs,
+      signal: ctl.signal
+    });
     const ms = Date.now() - startedAt;
-    if (r && r.status >= 200 && r.status < 300) clearHopBench(hop, log, `${kindLabel} HTTP ${r.status} in ${shortDuration(ms)}`);
-    else if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (${kindLabel} HTTP ${r ? r.status : '?'} in ${shortDuration(ms)}) — staying benched`);
-  }).catch(e => {
+    if (r && r.status >= 200 && r.status < 300) clearHopBench(hop, canaryLog, `${kindLabel} HTTP ${r.status} in ${shortDuration(ms)}`);
+    else canaryLog('WARN', `[bench] ${hopLabel(hop)} still degraded (${kindLabel} HTTP ${r ? r.status : '?'} in ${shortDuration(ms)}) — staying benched`);
+  } catch (e) {
     const ms = Date.now() - startedAt;
-    if (typeof log === 'function') log('WARN', `[bench] ${hopLabel(hop)} still degraded (${kindLabel} ${e.response ? 'HTTP ' + e.response.status : e.message} in ${shortDuration(ms)}) — staying benched`);
-  }).finally(() => {
+    canaryLog('WARN', `[bench] ${hopLabel(hop)} still degraded (canary ${e.response ? 'HTTP ' + e.response.status : e.message} in ${shortDuration(ms)}) — staying benched`);
+  } finally {
+    if (timer) clearTimeout(timer);
+    hopBenchActiveProbes = Math.max(0, hopBenchActiveProbes - 1);
     const cur = hopBench.get(k);
     if (cur) cur.probing = false;
-  });
+  }
 }
 
 async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
-  const log = logWith(opts.rid);
+  const log = logWith(opts.rid, opts.user || null);
   const clientRequestedTokens = (opts.clientRequestedTokens !== undefined)
     ? opts.clientRequestedTokens
     : ((typeof nimRequest.max_tokens === 'number' && nimRequest.max_tokens > 0) ? nimRequest.max_tokens : null);
+  const isAgentCall = Array.isArray(nimRequest.tools) && nimRequest.tools.length > 0;
   const estResetTokens = estimateInputTokens(nimRequest) + Math.min(clientRequestedTokens || 0, 2048);
   let providers;
   try {
     providers = resolveModelChain(modelId, opts.mapping || MODEL_MAPPING);   // opts.mapping: the public models plus this user's own bundle
-    providers = applyResetBump(providers, log, estResetTokens);
+    providers = applyResetBump(providers, log, estResetTokens, isAgentCall);
   } catch (e) {
     const err = new Error(`Could not resolve model "${modelId}": ${e.message}`);
     err.response = { status: 400 };
@@ -3522,20 +3621,22 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
   for (let hopIdx = 0; hopIdx < providers.length; hopIdx++) {
     const providerConfig = providers[hopIdx];
     const isLastHop = hopIdx === providers.length - 1;
-    // If this hop is benched (previously stalled/504'd) and we have another hop to answer fast,
+    const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig, isAgentCall);
+    const hopReq = { ...nimRequest, max_tokens: hopMaxTokens };
+    const hasLaterUsable = providers.slice(hopIdx + 1).some(n => {
+      try { return hopHasRoomNow(n, nimRequest, clientRequestedTokens); } catch (_) { return false; }
+    });
+    // If this hop is benched (previously stalled/504'd) and another usable hop can answer fast,
     // skip it immediately and quietly fire a background canary probe to detect when it recovers.
-    if (!isLastHop && hopBench.has(hopBenchKey(providerConfig))) {
+    if (hasLaterUsable && hopBench.has(hopBenchKey(providerConfig))) {
       const rec = hopBench.get(hopBenchKey(providerConfig));
       const ageSec = Math.round((Date.now() - rec.since) / 1000);
       log('WARN', `[bench] Skipping ${hopLabel(providerConfig)} (benched ${ageSec}s ago after ${rec.reason}) — answering via fallback while background canary checks recovery`);
       attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'skipped', reason: `benched:${rec.reason}`, note: `benched ${ageSec}s ago after ${rec.reason}` });
       trackSkip(providerConfig.provider, providerConfig.model, `benched:${rec.reason}`);
-      probeBenchedHop(providerConfig, log, hopReq, opts.rid);
+      probeBenchedHop(providerConfig, hopReq, opts.rid, opts.user || null);
       continue;
     }
-    const isAgentCall = Array.isArray(nimRequest.tools) && nimRequest.tools.length > 0;
-    const hopMaxTokens = resolveHopMaxTokens(clientRequestedTokens, providerConfig, isAgentCall);
-    const hopReq = { ...nimRequest, max_tokens: hopMaxTokens };
     if (providerConfig.status && providerConfig.status !== 'active') {
       if (providers.length > 1) log('WARN', `Skipping ${hopLabel(providerConfig)} — status is "${providerConfig.status}", not "active"`);
       attempts.push({ provider: providerConfig.provider, model: providerConfig.model, outcome: 'skipped', reason: `status:${providerConfig.status}`, note: `is marked "${providerConfig.status}" in models.json` });
@@ -3770,6 +3871,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         if (providerConfig.provider === 'groq') captureGroqRateHeaders(providerConfig.model, response.headers);
         trackUsage(providerConfig.provider, providerConfig.model, true, null, Date.now() - attemptStartedAt);
         clearRequestWarning(providerConfig);   // it answered: whatever the provider said before is out of date
+        clearHopBench(providerConfig, log, 'live 200');
         attempts.push({
           provider: providerConfig.provider, model: providerConfig.model, outcome: 'used',
           ...(attemptNum > 1 ? { retries: attemptNum - 1 } : {})
@@ -4020,7 +4122,8 @@ function modelInfoFor(entry) {
     if (!lrSlug || /:full-context\b|:payg\b/.test(lrSlug)) return null;
     const wm = lrSlug.match(/:(\d+)k-context\b/i);
     if (wm) return Number(wm[1]) * 1000;
-    if (/:free\b/.test(lrSlug)) return 15000;
+    const lrCtx = literouterContextCap(first);
+    if (/:free\b/.test(lrSlug)) return lrCtx ? lrCtx.cap : 15000;
     return null;
   })();
   const rawCtx = num(info.context) || (lrTrimCap ? Math.min(lrTrimCap, num(lr?.context) || lrTrimCap) : (num(lr?.context) || derivedCtx || num(md?.context) || num(orm?.contextLength)));
@@ -4060,8 +4163,11 @@ app.get('/opencode.json', (req, res) => {
   const includeAll = String(req.query.all || '') === '1';
   const ids = Object.keys(MODEL_MAPPING).filter(m => canUseModel(MODEL_MAPPING[m], who) && (includeAll || inferModelKind(MODEL_MAPPING[m]) === 'chat'));
   if (who) for (const b of Object.keys((USER_BUNDLES.bundles[who]) || {})) if (!ids.includes(b) && materializeBundle(who, b)) ids.push(b);
-  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-  const base = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}/v1`;
+  const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim().toLowerCase();
+  const proto = (rawProto === 'http' || rawProto === 'https') ? rawProto : 'https';
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const host = /^[A-Za-z0-9.:[\]-]{1,255}$/.test(rawHost) ? rawHost : String(req.headers.host || 'localhost');
+  const base = `${proto}://${host}/v1`;
   const models = {};
   for (const id of ids) {
     const e = safeModelEntry(MODEL_MAPPING, id) || materializeBundle(who, id);
@@ -4298,7 +4404,7 @@ app.post('/v1/chat/completions', async (req, res) => {
     const { response, usedProvider, usedModel, sentMaxTokens, attempts, google } = await makeAPICall(model, nimRequest, stream || false, {
       // afterTry: a retry or the next hop is about to start. Nobody is waiting for the reply, so a failed try ends the request
       // (only the try already in flight is allowed to finish); a first try on this hop may still start if the hop can finish.
-      clientGone: (pc, afterTry) => clientGone || stopped || (detached && (afterTry || !canFinishAfterDisconnect(pc || currentHopCfg))), signal: abortCtl.signal, rid,
+      clientGone: (pc, afterTry) => clientGone || stopped || (detached && (afterTry || !canFinishAfterDisconnect(pc || currentHopCfg))), signal: abortCtl.signal, rid, user: userName,
       clientRequestedTokens,
       mapping: ownBundle ? Object.assign(Object.create(null), MODEL_MAPPING, { [model]: ownBundle }) : null,
       onHop: (pc) => { currentHop = hopLabel(pc); currentHopCfg = pc; },
@@ -4920,8 +5026,9 @@ function hiddenModelRegex() {
   return ids.length ? new RegExp('(?:^|[^A-Za-z0-9._-])(?:' + ids.join('|') + ')(?:[^A-Za-z0-9._-]|$)') : null;   // the id as a whole word, so "rp-mix" does not catch "rp-mixer-2"
 }
 function isPrivateLine(l, rids, modelRe) {
-  if (PRIVATE_SET.has(l.user) || (!!l.rid && rids.has(l.rid))) return true;
-  if (l.user) return false;
+  if (PRIVATE_SET.has(l.user)) return true;
+  if (l.user && !PRIVATE_SET.has(l.user)) return false;
+  if (!!l.rid && rids.has(l.rid)) return true;
   const m = String(l.msg || '');
   return (!!PRIVATE_TAG && PRIVATE_TAG.test(m)) || (!!modelRe && modelRe.test(m));
 }
@@ -5103,12 +5210,17 @@ function keyPoolList() {
     id: 'openrouter', kind: 'shared', provider: 'openrouter', cap: OPENROUTER_DAILY_CAP,
     label: 'OpenRouter — one count shared by every OpenRouter model',
     active: openrouterKeyIndex % OPENROUTER_KEYS.length,
-    keys: OPENROUTER_KEYS.map((_, i) => ({
-      envName: OPENROUTER_KEY_ENTRIES[i].envName,
-      used: (openrouterKeyLive[i] && openrouterKeyLive[i].checkedAt) ? openrouterKeyLive[i].used : (openrouterKeyState[i].day === orToday ? openrouterKeyState[i].count : 0),
-      cap: (openrouterKeyLive[i] && openrouterKeyLive[i].limit) ? openrouterKeyLive[i].limit : OPENROUTER_DAILY_CAP,
-      live: Boolean(openrouterKeyLive[i] && openrouterKeyLive[i].checkedAt)
-    }))
+    keys: OPENROUTER_KEYS.map((_, i) => {
+      const live = openrouterKeyLive[i];
+      const liveFresh = Boolean(live && live.day === orToday && Number.isFinite(live.used));
+      const stUsed = openrouterKeyState[i].day === orToday ? openrouterKeyState[i].count : 0;
+      return {
+        envName: OPENROUTER_KEY_ENTRIES[i].envName,
+        used: liveFresh ? Math.max(live.used, stUsed) : stUsed,
+        cap: (liveFresh && live.limit) ? live.limit : OPENROUTER_DAILY_CAP,
+        live: liveFresh
+      };
+    })
   });
   if (LITEROUTER_KEYS.length) {
     pools.push({ id: 'literouter-premium', kind: 'shared', provider: 'literouter', cap: LITEROUTER_PREMIUM_DAILY_CAP,
@@ -5144,7 +5256,7 @@ app.get('/admin/api/usage', requireAdmin, async (req, res) => {
     resetsInSec: info.limit == null ? null : (usageTracker[key] ? Math.max(0, Math.ceil((usageTracker[key].resetAt - now) / 1000)) : null)
   }));
 
-  const today = dayKeyAtUtcHourOffset(0);
+  const today = dayKeyAtUtcHourOffset(OPENROUTER_RESET_UTC_HOUR);
   const openrouterSelfTracked = OPENROUTER_KEYS.map((_, i) => ({
     key: OPENROUTER_KEY_ENTRIES[i].envName,
     usedToday: openrouterKeyState[i].day === today ? openrouterKeyState[i].count : 0,
@@ -5270,7 +5382,7 @@ async function runTesterRequest({ provider, model, prompt, maxTokens, extraBody,
     const providerMsg = extractProviderMessage(bodyText) || err.message || '';
     const status = err.response?.status || null;
     let verdict = 'error';
-    if (BILLING_PATTERNS.test(`${bodyText} ${err.message || ''}`)) verdict = 'paid';
+    if (status === 402 || BILLING_PATTERNS.test(`${bodyText} ${err.message || ''}`) || /out of credits|insufficient credits/i.test(`${bodyText} ${err.message || ''}`)) verdict = 'paid';
     else if (cls.tag === 'NOT_FOUND') verdict = 'gone';
     else if (cls.tag === 'AUTH') verdict = 'auth';
     else if (cls.tag === 'QUOTA') verdict = 'quota';
@@ -5489,7 +5601,7 @@ app.post('/admin/api/stop-request', requireAdmin, (req, res) => {
 
 // Admin → Defaults. GET gives the built-in values, your saved ones and what each provider ends up with.
 function defaultsPayload() {
-  const names = new Set(['nvidia', 'google', 'openrouter', 'literouter', 'zai', 'groq', 'amd', 'meganova']);
+  const names = new Set(['nvidia', 'google', 'openrouter', 'literouter', 'zai', 'groq', 'amd', 'meganova', 'crowllm', 'deepseek']);
   for (const entry of Object.values(MODEL_MAPPING || {})) { try { for (const h of flattenEntry(entry)) if (h.provider) names.add(h.provider); } catch (_) { /* skip */ } }
   for (const k of Object.keys(USER_DEFAULTS.providers)) if (k !== '*') names.add(k);
   for (const k of Object.keys(BUILTIN_DEFAULTS.providers)) if (k !== '*') names.add(k);
@@ -5503,12 +5615,16 @@ function defaultsPayload() {
 }
 app.get('/admin/api/defaults', requireAdmin, (req, res) => res.json(defaultsPayload()));
 app.put('/admin/api/defaults', requireAdmin, async (req, res) => {
-  const c = cleanDefaults(req.body);
-  if (c.problems.length) return res.status(400).json({ error: { message: c.problems.join('; '), type: 'invalid_request_error', code: 400 } });
-  USER_DEFAULTS = c.value;
-  const sync = await saveDefaults('Q-Proxy admin: update defaults');
-  log('INFO', `[admin] defaults updated${sync.ok ? ' (synced to GitHub)' : ''}`);
-  res.json({ ok: true, ...defaultsPayload(), githubSync: sync });
+  try {
+    const c = cleanDefaults(req.body);
+    if (c.problems.length) return res.status(400).json({ error: { message: c.problems.join('; '), type: 'invalid_request_error', code: 400 } });
+    USER_DEFAULTS = c.value;
+    const sync = await saveDefaults('Q-Proxy admin: update defaults');
+    log('INFO', `[admin] defaults updated${sync.ok ? ' (synced to GitHub)' : ''}`);
+    res.json({ ok: true, ...defaultsPayload(), githubSync: sync });
+  } catch (e) {
+    res.status(500).json({ error: { message: `Failed to save defaults: ${e.message}`, type: 'server_error', code: 500 } });
+  }
 });
 
 // What each hop will do by default, derived from its limits: basis, retry class, finish-after-disconnect.
@@ -5591,11 +5707,12 @@ app.post('/admin/api/limits/google/apply', requireAdmin, async (req, res) => {
 const GOOGLE_ROW_FIELDS = ['rpm', 'tpm', 'rpd'];
 const numOrNull = (v) => (v === '' || v == null) ? null : (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : NaN);
 function cleanLimitRows(provider, rows, meta) {
-  const problems = [], models = {};
+  const problems = [], models = Object.create(null);
   const seen = new Set();
   for (const r of Array.isArray(rows) ? rows : []) {
     const key = String(r && r.key || '').trim();
     if (!key) { problems.push('a row has no name'); continue; }
+    if (isReservedKey(key)) { problems.push(`"${key}" is a reserved name`); continue; }
     if (seen.has(key.toLowerCase())) { problems.push(`"${key}" appears twice`); continue; }
     seen.add(key.toLowerCase());
     if (provider === 'google') {
@@ -5850,16 +5967,23 @@ app.get('/admin/api/reasoning-schemas', requireAdmin, (req, res) => {
 
 app.post('/admin/api/reasoning-schemas', requireAdmin, async (req, res) => {
   const { id, schema } = req.body || {};
-  if (!id || !/^[a-z0-9][a-z0-9._-]*$/.test(String(id))) {
-    return res.status(400).json({ error: { message: 'Schema id must contain only lowercase letters, numbers, dots, underscores, or hyphens.', type: 'invalid_request_error', code: 400 } });
+  if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9._-]*$/.test(id) || isReservedKey(id)) {
+    return res.status(400).json({ error: { message: 'Schema id must contain only lowercase letters, numbers, dots, underscores, or hyphens (and cannot be a reserved name).', type: 'invalid_request_error', code: 400 } });
   }
-  if (!schema || typeof schema !== 'object' || !schema.transport || !schema.fields || typeof schema.fields !== 'object') {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema) || !schema.transport || !schema.fields || typeof schema.fields !== 'object' || Array.isArray(schema.fields)) {
     return res.status(400).json({ error: { message: 'Schema must include transport and fields.', type: 'invalid_request_error', code: 400 } });
   }
   if (!['chat_template_kwargs', 'top_level'].includes(schema.transport)) {
     return res.status(400).json({ error: { message: 'Schema transport must be chat_template_kwargs or top_level.', type: 'invalid_request_error', code: 400 } });
   }
-  REASONING_SCHEMAS[id] = { ...schema };
+  const cleanFields = Object.create(null);
+  for (const [fk, fv] of Object.entries(schema.fields)) {
+    if (isReservedKey(fk) || !fv || typeof fv !== 'object' || Array.isArray(fv)) {
+      return res.status(400).json({ error: { message: `Invalid field definition "${fk}".`, type: 'invalid_request_error', code: 400 } });
+    }
+    cleanFields[fk] = fv;
+  }
+  REASONING_SCHEMAS[id] = { ...schema, fields: cleanFields };
   let sync;
   try {
     sync = await saveReasoningSchemas(`Q-Proxy admin: save reasoning schema "${id}"`);
@@ -5872,7 +5996,7 @@ app.post('/admin/api/reasoning-schemas', requireAdmin, async (req, res) => {
 
 app.delete('/admin/api/reasoning-schemas/:id', requireAdmin, async (req, res) => {
   const id = req.params.id;
-  if (!REASONING_SCHEMAS[id]) return res.status(404).json({ error: { message: `Unknown reasoning schema "${id}".`, type: 'invalid_request_error', code: 404 } });
+  if (isReservedKey(id) || !Object.prototype.hasOwnProperty.call(REASONING_SCHEMAS, id)) return res.status(404).json({ error: { message: `Unknown reasoning schema "${id}".`, type: 'invalid_request_error', code: 404 } });
   // Do not delete a schema while any configured hop still references it.
   for (const entry of Object.values(MODEL_MAPPING)) {
     let hop = entry;
@@ -5922,7 +6046,7 @@ app.post('/admin/api/presets', requireAdmin, async (req, res) => {
 
 app.delete('/admin/api/presets/:key', requireAdmin, async (req, res) => {
   const key = decodeURIComponent(req.params.key);
-  if (!MODEL_PRESETS[key]) return res.status(404).json({ error: { message: `No preset for "${key}".`, type: 'invalid_request_error', code: 404 } });
+  if (isReservedKey(key) || !Object.prototype.hasOwnProperty.call(MODEL_PRESETS, key)) return res.status(404).json({ error: { message: `No preset for "${key}".`, type: 'invalid_request_error', code: 404 } });
   delete MODEL_PRESETS[key];
   let sync;
   try { sync = await saveModelPresets(`Q-Proxy admin: delete preset for "${key}"`); }
@@ -5942,7 +6066,8 @@ app.delete('/admin/api/presets/:key', requireAdmin, async (req, res) => {
 // Default-allow: every known/configured provider is syncable unless listed here.
 const UNSYNCABLE_PROVIDERS = new Set();
 const ALL_KNOWN_PROVIDERS = ['nvidia', 'zai', 'google', 'openrouter', 'literouter', 'groq', 'amd', 'crowllm', 'meganova', 'deepseek'];
-const isProviderSyncable = (p) => Boolean(p) && !UNSYNCABLE_PROVIDERS.has(p);
+const ALL_KNOWN_PROVIDERS_SET = new Set(ALL_KNOWN_PROVIDERS);
+const isProviderSyncable = (p) => Boolean(p) && !isReservedKey(p) && !UNSYNCABLE_PROVIDERS.has(p) && (ALL_KNOWN_PROVIDERS_SET.has(p) || Object.values(MODEL_MAPPING || {}).some(e => { let h = e, d = 0; while (h && d++ < 50) { if (h.provider === p) return true; h = h.fallback; } return false; }));
 function syncableProviders() {
   const all = new Set(ALL_KNOWN_PROVIDERS);
   for (const entry of Object.values(MODEL_MAPPING || {})) { let h = entry, d = 0; while (h && d++ < 50) { if (h.provider) all.add(h.provider); h = h.fallback; } }
@@ -6397,6 +6522,14 @@ app.get('/admin/api/detect/:provider', requireAdmin, async (req, res) => {
     return res.status(400).json({ error: { message: `Automatic page-based detection isn't available for "${provider}" yet — no confirmed public per-model doc page at a predictable URL. Use the paste-an-example scanner instead.`, type: 'invalid_request_error', code: 400 } });
   }
   const pageUrl = urlBuilder(model);
+  if (provider === 'nvidia' && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(model)) {
+    return res.status(400).json({ error: { message: 'NVIDIA model id must look like "vendor/model".', type: 'invalid_request_error', code: 400 } });
+  }
+  try {
+    if (new URL(pageUrl).hostname !== 'build.nvidia.com') return res.status(400).json({ error: { message: 'Unexpected host for auto-detect.', type: 'invalid_request_error', code: 400 } });
+  } catch (_) {
+    return res.status(400).json({ error: { message: 'Invalid auto-detect URL.', type: 'invalid_request_error', code: 400 } });
+  }
   try {
     const r = await axios.get(pageUrl, { timeout: 15000, maxRedirects: 0, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Q-Proxy-reasoning-detector/1.0)' } });
     const html = String(r.data || '');
@@ -6483,9 +6616,10 @@ function classifyOpenRouterModel(m) {
   const pr = m.pricing || {};
   const perM = (v) => { const n = Number(v); return (v === undefined || v === null || v === '' || !Number.isFinite(n)) ? NaN : Math.round(n * 1e6 * 1e6) / 1e6; };
   const input = perM(pr.prompt), output = perM(pr.completion);
-  const reqFee = Number(pr.request) || 0;
-  const anyExtraFee = ['request', 'image', 'audio', 'web_search'].some(k => Number(pr[k]) > 0);
-  const free = !anyExtraFee && (String(m.id).endsWith(':free') || (input === 0 && output === 0));
+  const reqFee = parseStrictFinite(pr.request) || 0;
+  const extraFeeKeys = ['request', 'image', 'image_token', 'image_output', 'audio', 'audio_output', 'web_search', 'internal_reasoning', 'input_cache_read', 'input_cache_write'];
+  const anyExtraFee = extraFeeKeys.some(k => { const v = parseStrictFinite(pr[k]); return v != null && v > 0; });
+  const free = !anyExtraFee && input === 0 && output === 0;
   const sp = Array.isArray(m.supported_parameters) ? m.supported_parameters : null;
   return { tier: free ? 'free' : 'paid', cost: null, uncensored: null,
     price: free ? null : { in: input >= 0 ? input : null, out: output >= 0 ? output : null, ...(reqFee > 0 ? { req: reqFee } : {}) },
@@ -6633,6 +6767,7 @@ async function buildSyncReport(provider, opts) {
     // table, not a live provider signal; everything else is 'unknown'
     // rather than a hardcoded guess about a provider's own model tiers.
     const modelInfo = {};
+    let providerPartialNote = PARTIAL_SYNC_NOTES[provider] || null;
     if (provider === 'literouter') {
       // Nothing is dropped any more: models this plan can't reach ('inaccessible')
       // and ones missing from the table ('unknown') are both returned, and the
@@ -6652,11 +6787,12 @@ async function buildSyncReport(provider, opts) {
       newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
     } else if (provider === 'crowllm') {
       // Check live /api/pricing so ":free" traps with ratio/price > 0 are correctly flagged paid.
-      await refreshCrowllmPricing(true);
+      const pricingOk = await refreshCrowllmPricing(true);
+      if (!pricingOk) providerPartialNote = 'Could not refresh live CrowLLM /api/pricing — prices below may be stale or missing (shown conservatively as paid).';
       for (const id of newlyAvailable) {
         const p = crowllmPricingCache.byModel[id];
-        const isZero = p && p.ratio === 0 && p.price === 0;
-        modelInfo[id] = { tier: isZero ? 'free' : 'paid', cost: (p && p.ratio > 0) ? p.ratio : null, uncensored: null };
+        const isZero = pricingOk && p && Number.isFinite(p.ratio) && Number.isFinite(p.price) && p.ratio === 0 && p.price === 0;
+        modelInfo[id] = { tier: isZero ? 'free' : 'paid', cost: (p && Number.isFinite(p.ratio) && p.ratio > 0) ? p.ratio : null, uncensored: null };
       }
       newlyAvailable = [...newlyAvailable].sort((a, b) => a.localeCompare(b));
     } else if (provider === 'zai') {
@@ -6668,8 +6804,10 @@ async function buildSyncReport(provider, opts) {
       for (const id of newlyAvailable) {
         const raw = rawById.get(id) || {};
         const pr = raw.pricing || {};
-        const zeroPrice = ['prompt', 'completion', 'request', 'image', 'web_search', 'internal_reasoning'].every(k => Number(pr[k] || 0) === 0);
-        const freeTag = Array.isArray(raw.tags) && raw.tags.includes('free');
+        const feeKeys = ['prompt', 'completion', 'request', 'image', 'audio', 'web_search', 'internal_reasoning', 'input_cache_read', 'input_cache_write'];
+        const hasAnyPrice = ['prompt', 'completion'].every(k => parseStrictFinite(pr[k]) !== null);
+        const zeroPrice = hasAnyPrice && feeKeys.every(k => { const v = parseStrictFinite(pr[k]); return v == null || v === 0; });
+        const freeTag = Array.isArray(raw.tags) && raw.tags.some(t => String(t).toLowerCase() === 'free');
         modelInfo[id] = {
           tier: (zeroPrice && freeTag) ? 'free' : 'paid',
           cost: null,
@@ -6690,7 +6828,7 @@ async function buildSyncReport(provider, opts) {
     if (!(opts && opts.readOnly)) applyCatalogWarnings(provider, catalogDriftFor(provider, liveSet));
     const noLongerListedKinds = Object.fromEntries(noLongerListed.map(id => { const w = hopWarnings[hopWarnKey(provider, id)]; return [id, { kind: w ? w.kind : 'gone', instead: w && w.instead || null }]; }));
     const lrHasLive = provider === 'literouter' && Object.keys(literouterLiveMeta).length > 0;
-    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => configuredCanon.has(i)), newlyAvailable, noLongerListed, modelInfo, limitsMeta: lrHasLive ? null : limitsMeta(provider), partialNote: PARTIAL_SYNC_NOTES[provider] || null,
+    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => configuredCanon.has(i)), newlyAvailable, noLongerListed, modelInfo, limitsMeta: lrHasLive ? null : limitsMeta(provider), partialNote: providerPartialNote,
       tierNotes: tierNotesFor(provider), noLongerListedKinds });
   }
 }
@@ -7112,7 +7250,7 @@ app.get('/dashboard/api/mybundles', requireUser, (req, res) => {
 app.post('/dashboard/api/mybundles', requireUser, (req, res) => {
   const user = req.userId, b = req.body || {};
   const id = typeof b.id === 'string' ? b.id.trim() : '';
-  if (!BUNDLE_ID.test(id)) return bundleErr(res, 400, 'Name it with 2-40 letters, numbers, dots, dashes or underscores, starting with a letter or number.');
+  if (!BUNDLE_ID.test(id) || isReservedKey(id)) return bundleErr(res, 400, 'Name it with 2-40 letters, numbers, dots, dashes or underscores, starting with a letter or number (and not a reserved word).');
   if (Object.keys(MODEL_MAPPING).some(m => m.toLowerCase() === id.toLowerCase())) return bundleErr(res, 409, `"${id}" is already the name of a model. Pick another name.`);
   const own = USER_BUNDLES.bundles[user] || {};
   const existingId = Object.keys(own).find(k => k.toLowerCase() === id.toLowerCase());
@@ -7217,6 +7355,13 @@ app.get('/admin/logos/:file', (req, res) => {
   res.sendFile(path.join(LOGO_DIR, f), err => { if (err && !res.headersSent) res.status(404).end(); });
 });
 
+// Catch Express 4 sync/async errors cleanly instead of leaking HTML stack traces.
+app.use((err, req, res, _next) => {
+  log('ERROR', `[http] unhandled route error on ${req.method} ${req.path}: ${err && err.message ? err.message : err}`);
+  if (res.headersSent) return;
+  res.status(500).json({ error: { message: 'Internal server error', type: 'server_error', code: 500 } });
+});
+
 app.use((req, res) => {
   res.status(404).json({ error: { message: `Endpoint ${req.path} not found`, type: 'invalid_request_error', code: 404 } });
 });
@@ -7245,6 +7390,7 @@ async function bootstrapConfigAndStart() {
     refreshLiterouterBalance(true).catch(() => {});
     setInterval(() => { refreshModelsDevMeta().catch(() => {}); refreshOpenRouterMeta().catch(() => {}); refreshLiterouterMeta().catch(() => {}); }, 6 * 3600 * 1000).unref();
     setInterval(() => { refreshLiterouterBalance(false).catch(() => {}); }, 2 * 60 * 1000).unref();
+    setInterval(() => { refreshOpenRouterKeyQuotas(false).catch(() => {}); }, 15 * 60 * 1000).unref();
     refreshOpenRouterKeyQuotas(true).catch(() => {});
     log('INFO', `Literouter keys loaded: ${LITEROUTER_KEYS.length}`);
     log('INFO', `Model presets loaded: ${Object.keys(MODEL_PRESETS).length}`);

@@ -537,7 +537,7 @@
     "freeContextTokens": 15000,
     "basicDailyPremiumCredits": 50,
     "basicMaxContextTokens": 15000,
-    "notes": "Free tier: fixed 5,000-token context (longer requests are summarized to fit). Basic tier: 50 daily premium credits shared by all premium models; cost per request = base x model multiplier x context multiplier (capped 3.0). freeDailyCap null with hasFree=true means unlimited.",
+    "notes": "Free tier: 15,000-token input cap (longer requests are summarized to fit). Basic tier: 50 daily premium credits shared by all premium models; cost per request = base x model multiplier x context multiplier (capped 3.0). freeDailyCap null with hasFree=true means unlimited.",
     "models": {
       "deepseek-flash": {
         "hasFree": true,

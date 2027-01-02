@@ -276,7 +276,7 @@
           "window": {
             "kind": "none"
           },
-          "value": 5000,
+          "value": 15000,
           "source": "doc",
           "onExceed": {
             "http": 200,

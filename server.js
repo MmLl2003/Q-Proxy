@@ -5129,18 +5129,21 @@ app.post('/admin/api/models', requireAdmin, async (req, res) => {
   const prevOld = isRename ? safeModelEntry(MODEL_MAPPING, previousId) : null;
   if (isRename) delete MODEL_MAPPING[previousId];
   MODEL_MAPPING[id] = entry;
+  const createdStandalone = entry.custom ? ensureStandaloneEntries(entry, MODEL_MAPPING) : [];
   let sync;
   try {
     sync = await saveModels(MODEL_MAPPING, isRename
       ? `Q-Proxy admin: rename model "${previousId}" -> "${id}"`
       : `Q-Proxy admin: upsert model "${id}"`);
   } catch (e) {
+    for (const c of createdStandalone) delete MODEL_MAPPING[c.id];
     if (prevTarget) MODEL_MAPPING[id] = prevTarget; else delete MODEL_MAPPING[id];
     if (isRename && prevOld) MODEL_MAPPING[previousId] = prevOld;
     return res.status(500).json({ error: { message: `Failed to write models.json (changes rolled back): ${e.message}`, type: 'server_error', code: 500 } });
   }
-  log('INFO', `[admin] ${isRename ? `renamed "${previousId}" to "${id}"` : `upserted model "${id}"`}${sync.ok ? ' (synced to GitHub)' : ''}`);
-  res.json({ ok: true, id, entry, renamedFrom: isRename ? previousId : null, githubSync: sync });
+  const soloNote = createdStandalone.length ? ` — auto-created standalone: ${createdStandalone.map(c => c.id).join(', ')}` : '';
+  log('INFO', `[admin] ${isRename ? `renamed "${previousId}" to "${id}"` : `upserted model "${id}"`}${soloNote}${sync.ok ? ' (synced to GitHub)' : ''}`);
+  res.json({ ok: true, id, entry, renamedFrom: isRename ? previousId : null, createdStandalone, githubSync: sync });
 });
 
 app.delete('/admin/api/models/:id', requireAdmin, async (req, res) => {
@@ -6266,7 +6269,8 @@ function literouterKnownInfo(model) {
 // whenever a new provider turns out to have the same kind of gap, rather
 // than treating it as a one-off Literouter thing.
 const PARTIAL_SYNC_NOTES = {
-  crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.'
+  crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.',
+  deepseek: 'DeepSeek direct API has no free tier — every listed model spends account balance ($0 balance unless topped up).'
 };
 const PROVIDER_SUFFIX = {
   nvidia: 'nv',
@@ -6625,6 +6629,47 @@ function buildSuggestedModelId(provider, model) {
   return candidate;
 }
 
+const STANDALONE_HOP_FIELDS = [
+  'status', 'poolType', 'reasoningSchema', 'reasoning',
+  'reasoningFieldEnabled', 'reasoningFieldKeys', 'reasoningFieldTransport',
+  'reasoningFieldOptions', 'reasoningUseDefault', 'reasoningLocks',
+  'reasoningOffValue', 'reasoningThinkingOff',
+  'rpm', 'tpm', 'rpd', 'dailyCap', 'tpmLimit', 'maxTokens', 'timeoutMs',
+  'burnsOnFail', 'privacy', 'info', 'limitsEstimated'
+];
+
+// Every hop inside a custom bundle should also exist as a standalone single-hop
+// entry so users can always pick or inspect the lone model directly.
+function ensureStandaloneEntries(bundleEntry, mapping) {
+  const keyOf = (provider, model) => `${provider}|${provider === 'google' ? normalizeGoogleModelId(model) : String(model).trim()}`;
+  const soloKeys = new Set();
+  for (const e of Object.values(mapping)) {
+    if (e && !e.custom && !e.fallback && e.provider && e.model) {
+      soloKeys.add(keyOf(e.provider, e.model));
+    }
+  }
+  const created = [];
+  for (const hop of flattenEntry(bundleEntry)) {
+    if (!hop || !hop.provider || !hop.model) continue;
+    const cleanModel = hop.provider === 'google' ? normalizeGoogleModelId(hop.model) : String(hop.model).trim();
+    if (!cleanModel) continue;
+    const k = keyOf(hop.provider, cleanModel);
+    if (soloKeys.has(k)) continue;
+    const soloId = buildSuggestedModelId(hop.provider, cleanModel);
+    const soloEntry = { model: cleanModel, provider: hop.provider };
+    for (const f of STANDALONE_HOP_FIELDS) {
+      if (hop[f] === undefined) continue;
+      soloEntry[f] = (hop[f] && typeof hop[f] === 'object') ? JSON.parse(JSON.stringify(hop[f])) : hop[f];
+    }
+    if (!soloEntry.status) soloEntry.status = 'active';
+    if (!soloEntry.poolType) soloEntry.poolType = (hop.provider === 'nvidia' || hop.provider === 'zai') ? 'unlimited' : 'renewable';
+    mapping[soloId] = soloEntry;
+    soloKeys.add(k);
+    created.push({ id: soloId, provider: hop.provider, model: cleanModel });
+  }
+  return created;
+}
+
 // OpenRouter's /models response carries each model's price (USD per token, as strings),
 // context length and supported parameters — no table to hand-type, unlike Literouter.
 //   free : pricing 0/0 (or a ":free" id)
@@ -6763,7 +6808,11 @@ async function buildSyncReport(provider, opts) {
     const rawById = new Map((r.data?.data || []).map(m => [canon(m.id), m]));
 
     const configuredIds = new Set();
+    const soloIds = new Set();
     for (const entry of Object.values(MODEL_MAPPING)) {
+      if (entry && !entry.custom && !entry.fallback && entry.provider === provider && entry.model) {
+        soloIds.add(entry.model);
+      }
       let hop = entry;
       while (hop) {
         if (hop.provider === provider) configuredIds.add(hop.model);
@@ -6771,8 +6820,10 @@ async function buildSyncReport(provider, opts) {
       }
     }
     const configuredCanon = new Set([...configuredIds].map(canon));
+    const soloCanon = new Set([...soloIds].map(canon));
 
-    let newlyAvailable = liveIds.filter(id => !configuredCanon.has(id));
+    let newlyAvailable = liveIds.filter(id => !soloCanon.has(id));
+    const bundledOnly = newlyAvailable.filter(id => configuredCanon.has(id));
     const noLongerListed = [...configuredIds].filter(id => !liveSet.has(canon(id)));
     // Three-way split, shown before you add a model: 'free' (no cost),
     // 'premium' (usable, but from a tighter/shared pool than free),
@@ -6846,7 +6897,7 @@ async function buildSyncReport(provider, opts) {
     if (!(opts && opts.readOnly)) applyCatalogWarnings(provider, catalogDriftFor(provider, liveSet));
     const noLongerListedKinds = Object.fromEntries(noLongerListed.map(id => { const w = hopWarnings[hopWarnKey(provider, id)]; return [id, { kind: w ? w.kind : 'gone', instead: w && w.instead || null }]; }));
     const lrHasLive = provider === 'literouter' && Object.keys(literouterLiveMeta).length > 0;
-    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => configuredCanon.has(i)), newlyAvailable, noLongerListed, modelInfo, limitsMeta: lrHasLive ? null : limitsMeta(provider), partialNote: providerPartialNote,
+    return ({ provider, liveCount, liveIds, linked: liveIds.filter(i => soloCanon.has(i)), newlyAvailable, bundledOnly, noLongerListed, modelInfo, limitsMeta: lrHasLive ? null : limitsMeta(provider), partialNote: providerPartialNote,
       tierNotes: tierNotesFor(provider), noLongerListedKinds });
   }
 }
@@ -6972,7 +7023,7 @@ app.post('/admin/api/sync/:provider/add', requireAdmin, async (req, res) => {
     ...(src?.reasoningThinkingOff === true ? { reasoningThinkingOff: true } : {}),
     ...((preset?.notes && !usedDetection) || limitNotes.length ? { notes: [(preset?.notes && !usedDetection) ? preset.notes : null, ...limitNotes].filter(Boolean).join(' ') } : {}),
     status: (status || 'active'),
-    poolType: (poolType || (limitType === 'paid' ? 'paid' : limitType === 'credits' ? 'practically-paid' : (limitType === 'unlimited' || provider === 'nvidia' || provider === 'zai') ? 'unlimited' : 'renewable')),
+    poolType: (poolType || (limitType === 'paid' || provider === 'deepseek' ? 'paid' : limitType === 'credits' ? 'practically-paid' : (limitType === 'unlimited' || provider === 'nvidia' || provider === 'zai') ? 'unlimited' : 'renewable')),
     ...((provider === 'nvidia' || provider === 'zai') ? { burnsOnFail: false } : {}),
     ...(provider === 'google' ? { privacy: 'may-train' } : {}),
     ...limitFields

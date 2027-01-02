@@ -2559,14 +2559,15 @@
     if (state.error) return `<div class="sync-result" data-sync-result="${provider}">Sync failed: ${escapeHtml(state.error)}</div>`;
     const r = state.data;
     if (!r) return '';
-    const grouped = ['literouter', 'openrouter', 'google', 'zai', 'meganova', 'crowllm'].includes(provider);
+    const grouped = ['literouter', 'openrouter', 'google', 'zai', 'meganova', 'crowllm', 'deepseek'].includes(provider);
     const renderItem = (m) => {
       const st = syncDetectState[syncDetectKey(provider, m)] || {};
       const scanned = st.result && st.result.ok;
       const info = (r.modelInfo && r.modelInfo[m]) || null;
-      const tierLabels = { free: 'free', premium: 'premium', inaccessible: 'not reachable on this plan' };
+      const tierLabels = { free: 'free', paid: 'paid', premium: 'premium', inaccessible: 'not reachable on this plan' };
       // Inside a tier group the tier word is redundant — show only what differs per model.
       const bits = [];
+      if (Array.isArray(r.bundledOnly) && r.bundledOnly.includes(m)) bits.push('in bundle only');
       if (info) {
         if (!grouped && info.tier !== 'unknown') bits.push(tierLabels[info.tier] || info.tier);
         if (info.limits) {
@@ -2617,6 +2618,8 @@
         crowllm: { order: ['free', 'paid'], meta: {
           free: { title: 'Free', hint: 'verified $0 on live /api/pricing', open: true },
           paid: { title: 'Paid', hint: 'spends your CrowLLM wallet — includes paid :free traps', open: false } } },
+        deepseek: { order: ['paid'], meta: {
+          paid: { title: 'Paid', hint: 'spends DeepSeek API balance — no free tier', open: false } } },
         google: { order: ['generous', 'thin', 'paidonly', 'unknown'], meta: {
           generous: { title: 'Free · generous', hint: `${tn.generousRpd || 500}+ requests/day`, open: true },
           thin: { title: 'Free · thin ice', hint: `under ${tn.generousRpd || 500} requests/day — you will hit the wall`, open: true },
@@ -5826,10 +5829,12 @@
       if (editingId && editingId !== id) body.previousId = editingId;
       const result = await api('/admin/api/models', { method: 'POST', body });
       const syncFailed = result.githubSync && result.githubSync.ok === false && !result.githubSync.skipped;
+      const soloIds = Array.isArray(result.createdStandalone) ? result.createdStandalone.map(c => c.id) : [];
+      const soloMsg = soloIds.length ? ` Also added standalone: ${soloIds.join(', ')}.` : '';
       status.style.color = syncFailed ? 'var(--broken)' : 'var(--free)';
       status.textContent = syncFailed
         ? `Saved "${id}" locally, but GitHub sync failed (${result.githubSync.error || 'unknown error'}) — this WILL be lost on the next restart.`
-        : (result.renamedFrom ? `Renamed "${result.renamedFrom}" to "${id}".` : `Saved "${id}".`);
+        : (result.renamedFrom ? `Renamed "${result.renamedFrom}" to "${id}".` : `Saved "${id}".`) + soloMsg;
       await loadAll();
       if (!syncFailed) setTimeout(closeForm, 800);
     } catch (err) {

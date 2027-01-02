@@ -1613,6 +1613,38 @@ async function main() {
       child4.kill(); await Promise.race([exited4, sleep(3000)]);
     }
 
+    // ── custom bundle invariant: always keep a standalone entry per bundled hop; sync flags bundle-only hops ──
+    {
+      const bRes = await fetch(BASE + '/admin/api/models', {
+        method: 'POST', headers: admin2,
+        body: JSON.stringify({
+          id: 'zz-solo-bundle',
+          entry: {
+            custom: true, provider: 'crowllm', model: 'zz-bundle-hop-a:free', status: 'active', poolType: 'renewable',
+            fallback: { provider: 'crowllm', model: 'zz-bundle-hop-b:free', status: 'active', poolType: 'renewable', maxTokens: 16000 }
+          }
+        })
+      });
+      const bj = await bRes.json();
+      const createdIds = (bj.createdStandalone || []).map(c => c.id).sort();
+      check('bundle solo: saving a custom bundle auto-creates standalone entries for missing hops',
+        bRes.ok && createdIds.join(',') === 'zz-bundle-hop-a-free-cr,zz-bundle-hop-b-free-cr', JSON.stringify(bj));
+      // Remove one standalone entry while keeping it inside the bundle -> sync must offer it again as bundledOnly
+      await (await fetch(BASE + '/admin/api/models/zz-bundle-hop-b-free-cr', { method: 'DELETE', headers: admin2 })).text();
+      setScenario({ mode: 'nonstream', models: ['zz-bundle-hop-a:free', 'zz-bundle-hop-b:free'] });
+      const sy = await (await fetch(BASE + '/admin/api/sync/crowllm', { headers: admin2 })).json();
+      check('bundle solo: a hop present only inside a bundle is still offered in newlyAvailable and tagged bundledOnly',
+        (sy.newlyAvailable || []).includes('zz-bundle-hop-b:free') && (sy.bundledOnly || []).includes('zz-bundle-hop-b:free') &&
+        !(sy.newlyAvailable || []).includes('zz-bundle-hop-a:free') && (sy.linked || []).includes('zz-bundle-hop-a:free'),
+        JSON.stringify({ newly: sy.newlyAvailable, bundledOnly: sy.bundledOnly, linked: sy.linked }));
+      setScenario({ mode: 'nonstream', models: ['zz-bundle-hop-a:free'] });
+      const sy2 = await (await fetch(BASE + '/admin/api/sync/crowllm', { headers: admin2 })).json();
+      check('bundle solo: noLongerListed still catches dropped hops inside a bundle',
+        (sy2.noLongerListed || []).includes('zz-bundle-hop-b:free'), JSON.stringify(sy2.noLongerListed));
+      await (await fetch(BASE + '/admin/api/models/zz-solo-bundle', { method: 'DELETE', headers: admin2 })).text();
+      await (await fetch(BASE + '/admin/api/models/zz-bundle-hop-a-free-cr', { method: 'DELETE', headers: admin2 })).text();
+    }
+
     // ── chat-route lockout + /budget (kept last: the lockout blocks this IP's chat calls) ──
     r = await fetch(BASE + '/budget'); await r.text();
     check('/budget needs the admin key', r.status === 401, String(r.status));

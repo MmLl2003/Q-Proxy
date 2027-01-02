@@ -1240,6 +1240,21 @@
     },
     "notes": "Verified free live 2027-01-01 (HTTP 200, 447ms, unmoderated RP)."
   },
+  "glm-5.3-flash-free-cr": {
+    "model": "glm-5.3-flash:free",
+    "provider": "crowllm",
+    "reasoningSchema": null,
+    "reasoning": {},
+    "status": "active",
+    "poolType": "renewable"
+  },
+  "glm-5.3-free-or": {
+    "model": "z-ai/glm-5.3:free",
+    "provider": "openrouter",
+    "status": "active",
+    "notes": "1M context, 50/day per key",
+    "poolType": "renewable"
+  },
   "glm-5.3": {
     "custom": true,
     "model": "z-ai/glm-5.3-flash",

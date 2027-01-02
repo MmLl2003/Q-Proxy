@@ -6491,7 +6491,15 @@ function detectReasoningFromExampleServer(exampleText, valuesText) {
 // clear "not available" response rather than silently guessing a URL
 // that might 404 or scrape the wrong thing.
 const AUTO_DETECT_PAGE_URL = {
-  nvidia: (model) => `https://build.nvidia.com/${String(model || '').replace(/\./g, '-')}`
+  nvidia: (model) => {
+    const m = String(model || '').trim();
+    const urls = [`https://build.nvidia.com/${m}`];
+    if (m.includes('.')) {
+      urls.push(`https://build.nvidia.com/${m.replace(/\./g, '-')}`);
+      urls.push(`https://build.nvidia.com/${m.replace(/\./g, '_')}`);
+    }
+    return [...new Set(urls)];
+  }
 };
 
 // Reads a model page's TEXT (pasted, or fetched from an allowed host) and reports the reasoning-effort values,
@@ -6521,27 +6529,37 @@ app.get('/admin/api/detect/:provider', requireAdmin, async (req, res) => {
   if (!urlBuilder) {
     return res.status(400).json({ error: { message: `Automatic page-based detection isn't available for "${provider}" yet — no confirmed public per-model doc page at a predictable URL. Use the paste-an-example scanner instead.`, type: 'invalid_request_error', code: 400 } });
   }
-  const pageUrl = urlBuilder(model);
   if (provider === 'nvidia' && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(model)) {
     return res.status(400).json({ error: { message: 'NVIDIA model id must look like "vendor/model".', type: 'invalid_request_error', code: 400 } });
   }
-  try {
-    if (new URL(pageUrl).hostname !== 'build.nvidia.com') return res.status(400).json({ error: { message: 'Unexpected host for auto-detect.', type: 'invalid_request_error', code: 400 } });
-  } catch (_) {
-    return res.status(400).json({ error: { message: 'Invalid auto-detect URL.', type: 'invalid_request_error', code: 400 } });
-  }
-  try {
-    const r = await axios.get(pageUrl, { timeout: 15000, maxRedirects: 0, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Q-Proxy-reasoning-detector/1.0)' } });
-    const html = String(r.data || '');
-    const snippet = extractReasoningSnippetFromHtml(html);
-    if (!snippet) {
-      return res.json({ ok: false, error: `No reasoning-looking code sample found on ${pageUrl}. This model may not support reasoning, or the page layout didn't match what we scan for — try pasting an example manually instead.`, pageUrl, snippet: null });
+  const built = urlBuilder(model);
+  const candidates = Array.isArray(built) ? built : [built];
+  for (const u of candidates) {
+    try {
+      if (new URL(u).hostname !== 'build.nvidia.com') return res.status(400).json({ error: { message: 'Unexpected host for auto-detect.', type: 'invalid_request_error', code: 400 } });
+    } catch (_) {
+      return res.status(400).json({ error: { message: 'Invalid auto-detect URL.', type: 'invalid_request_error', code: 400 } });
     }
-    const detection = detectReasoningFromExampleServer(snippet, '');
-    res.json({ ...detection, pageUrl, snippet });
-  } catch (e) {
-    res.status(502).json({ error: { message: `Couldn't fetch ${pageUrl}: ${e.response?.status || ''} ${e.message}`, type: 'upstream_error', code: 502 } });
   }
+  let fetchedUrl = null, lastErr = null;
+  for (const pageUrl of candidates) {
+    try {
+      const r = await axios.get(pageUrl, { timeout: 15000, maxRedirects: 0, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Q-Proxy-reasoning-detector/1.0)' } });
+      fetchedUrl = pageUrl;
+      const html = String(r.data || '');
+      const snippet = extractReasoningSnippetFromHtml(html);
+      if (snippet) {
+        const detection = detectReasoningFromExampleServer(snippet, '');
+        return res.json({ ...detection, pageUrl, snippet });
+      }
+    } catch (e) {
+      lastErr = { pageUrl, status: e.response?.status || '', message: e.message };
+    }
+  }
+  if (fetchedUrl) {
+    return res.json({ ok: false, error: `No reasoning-looking code sample found on ${fetchedUrl} (tried: ${candidates.join(', ')}). This model may not support reasoning, or the page layout didn't match — try pasting an example manually.`, pageUrl: fetchedUrl, snippet: null });
+  }
+  return res.status(502).json({ error: { message: `Couldn't fetch any candidate page (${candidates.join(', ')}): ${lastErr ? `${lastErr.status} ${lastErr.message}` : 'unknown error'}`, type: 'upstream_error', code: 502 } });
 });
 
 // Deliberately preserves EVERY hop field (spread, not a whitelist): this

@@ -4864,21 +4864,20 @@
       <button type="button" class="btn-primary" style="margin-top:8px;" data-act="detect-apply" data-idx="${i}">Apply detected config${d.special ? ' (as raw)' : ''}</button>`;
   }
 
-  // NVIDIA's public page for a model: build.nvidia.com/<org>/<name>, with the dots of the id turned into dashes
-  // (z-ai/glm-5.3 -> build.nvidia.com/z-ai/glm-5-3). Only that one case is confirmed; some pages use "_" instead
-  // (meta/llama-3.1-... -> llama-3_1-...), so when the id has a dot a second link with "_" is offered too.
+  // NVIDIA's public page slugs are inconsistent: some keep literal dots (nemotron-3.5-decision-8b),
+  // some turn dots into dashes (glm-5-3-flash), and some use underscores (llama-3_1-...). Offer all 3.
   function nvidiaPageLinks(model) {
     const m = String(model || '').trim();
     if (!/^[\w.\-]+\/[\w.\-]+$/.test(m)) return null;
     const mk = (u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u.replace('https://', ''))}</a>`;
-    const main = 'https://build.nvidia.com/' + m.replace(/\./g, '-');
-    const alt = m.includes('.') ? 'https://build.nvidia.com/' + m.replace(/\./g, '_') : null;
-    return { main: mk(main), alt: alt ? mk(alt) : '' };
+    const main = 'https://build.nvidia.com/' + m;
+    const alts = m.includes('.') ? ['https://build.nvidia.com/' + m.replace(/\./g, '-'), 'https://build.nvidia.com/' + m.replace(/\./g, '_')].map(mk) : [];
+    return { main: mk(main), alt: alts.join(' or ') };
   }
 
   function renderDetectPanel(h, i) {
     const nv = h.provider === 'nvidia' ? nvidiaPageLinks(h.model) : null;
-    const nvLine = nv ? `<div class="detect-nv-link" style="font-size:11.5px;line-height:1.6;margin-bottom:8px;">NVIDIA's example for this model: ${nv.main} — open it, copy the code under <em>View Code</em> (Python, JavaScript or curl) and paste it below.${nv.alt ? ` <span style="color:var(--text-faint);">If that page is not found, some pages write the dot as an underscore: ${nv.alt}.</span>` : ''}</div>` : '';
+    const nvLine = nv ? `<div class="detect-nv-link" style="font-size:11.5px;line-height:1.6;margin-bottom:8px;">NVIDIA's example for this model: ${nv.main} — open it, copy the code under <em>View Code</em> (Python, JavaScript or curl) and paste it below.${nv.alt ? ` <span style="color:var(--text-faint);">If not found, try: ${nv.alt}.</span>` : ''}</div>` : '';
     return `<div class="field" style="grid-column:1/-1;background:var(--surface);border:1px dashed var(--border);border-radius:8px;padding:10px 12px;">
       ${nvLine}
       <label style="font-size:11px;">Paste the example code from this provider's page — Python, JavaScript, curl or JSON (or just the reasoning kwargs object)</label>

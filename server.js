@@ -1,6 +1,6 @@
 // server.js - Q-proxy
 // OpenAI-compatible router across NVIDIA NIM, Z.AI, Google, OpenRouter,
-// Literouter, MegaNova, Groq, AMD (and DeepSeek, currently disabled). Quartermaster,
+// Literouter, MegaNova, Groq, AMD (and DeepSeek, paid-only / $0 balance). Quartermaster,
 // not the agent: doesn't do the talking, just makes sure someone always
 // picks up when you call.
 const express = require('express');
@@ -3665,7 +3665,7 @@ async function makeAPICall(modelId, nimRequest, stream, opts = {}) {
         continue;
       }
     }
-    // Literouter trims what it sends the model: free ids have a fixed 5,000-token context, base ids default to 5,000
+    // Literouter trims what it sends the model: free ids have a fixed 15,000-token context, base ids default to 5,000
     // (the dashboard's Chat memory sliders can raise it). A longer prompt is NOT rejected: Literouter summarizes it to
     // fit, so the model answers from a condensed history. Say so in the log (the proxy cannot see or change that setting).
     const ctxCap = literouterContextCap(providerConfig);
@@ -4098,7 +4098,7 @@ app.get('/budget', requireAdmin, (req, res) => {
 // "output": ["text"], "tools": true, "reasoning": true }.  Whatever is missing is DERIVED, never invented:
 //   tools     <- false when the first hop says "tools": false, otherwise true (the proxy passes tools through)
 //   reasoning <- true when the first hop has a reasoning schema
-//   context   <- Literouter hops: the smallest of the hops' real Literouter context (free 5,000 / base default 5,000)
+//   context   <- Literouter hops: the smallest of the hops' real Literouter context (free 15,000 / base default 5,000)
 //                when no explicit value is saved
 // context / maxOutput / modalities stay null when nobody has said what they are. The same function feeds /v1/models and /opencode.json,
 // so a model added tomorrow shows up in both with no extra step.
@@ -4952,9 +4952,9 @@ app.post('/v1/chat/completions', async (req, res) => {
 const ADMIN_KEY = process.env.ADMIN_KEY;
 
 // Without ADMIN_KEY the admin panel is disabled (every /admin request answers
-// 503). Say so once at boot, so a missing env var shows up in Render's logs
+// 503). Say so once at boot, so a missing env var shows up in the host logs
 // instead of looking like a broken panel.
-if (!ADMIN_KEY) log('WARN', '[admin] ADMIN_KEY is not set — the admin panel is disabled (every /admin request returns 503). Set ADMIN_KEY in the environment (Render → Environment) to enable it.');
+if (!ADMIN_KEY) log('WARN', '[admin] ADMIN_KEY is not set — the admin panel is disabled (every /admin request returns 503). Set ADMIN_KEY in the environment (Railway / Render → Environment) to enable it.');
 // Keyed by client IP, not one shared counter — a single global
 // {count, lockedUntil} means ANY stranger (or bot scanning for open
 // admin panels) sending 5 wrong keys locks out the real admin for up
@@ -6269,7 +6269,7 @@ function literouterKnownInfo(model) {
 // whenever a new provider turns out to have the same kind of gap, rather
 // than treating it as a one-off Literouter thing.
 const PARTIAL_SYNC_NOTES = {
-  crowllm: 'CrowLLM\'s /models list is public and needs no key, but it carries no limits. ":free" in the id means $0, though CrowLLM\'s own author says ~14 ":free" ids still bill credit — check https://crowllm.com/api/pricing before trusting one. Per-minute and per-day limits are not published anywhere I could find, so leave rpm/rpd blank until a real 429 teaches you.',
+  crowllm: 'CrowLLM pricing is checked automatically against https://crowllm.com/api/pricing (both when browsing and before sending a request), so paid ":free" traps are flagged and blocked. Per-minute and per-day limits are not published, so leave rpm/rpd blank until a real 429 teaches you.',
   deepseek: 'DeepSeek direct API has no free tier — every listed model spends account balance ($0 balance unless topped up).'
 };
 const PROVIDER_SUFFIX = {
@@ -6745,7 +6745,7 @@ function qproxyModelsFor(provider) {
   }
   return { slugs: [...slugs].sort(), ids: [...ids].sort() };
 }
-// The exact call behind "Check <provider> for updates", for testing it by hand. Without ?send=1 it only describes the call
+// The exact call behind "Browse <provider> catalog", for testing it by hand. Without ?send=1 it only describes the call
 // (URL + a curl line with a placeholder key). With ?send=1 it makes the call from the server (the real key never leaves
 // the server and is not echoed) and returns the provider's raw answer.
 const SYNC_KEY_HINT = { nvidia: 'YOUR_NVIDIA_KEY', zai: 'YOUR_ZAI_API_KEY', google: 'YOUR_GOOGLE_KEY', openrouter: 'YOUR_OPENROUTER_KEY', literouter: 'YOUR_LITEROUTER_KEY', groq: 'YOUR_GROQ_API_KEY', amd: 'YOUR_RADEON_API_KEY', crowllm: 'YOUR_CROWLLM_API_KEY', meganova: 'YOUR_MEGANOVA_KEY', deepseek: 'YOUR_DEEPSEEK_KEY' };
@@ -6782,7 +6782,7 @@ function syncFailMessage(provider, e) {
   if (st === 401 || st === 403) {
     const { key } = getProviderConfigReadOnly(provider);
     const k = String(key || '');
-    msg += ` — ${provider} answered but refused the key (the server sent ${k ? `a ${k.length}-character key starting "${k.slice(0, 4)}"` : 'no key'}). Check the key's environment variable on Render: it must be the bare key (no quotes, no "Bearer ", no spaces or line break), not revoked, and from the same account.`;
+    msg += ` — ${provider} answered but refused the key (the server sent ${k ? `a ${k.length}-character key starting "${k.slice(0, 4)}"` : 'no key'}). Check the key's environment variable on your host (Railway/Render): it must be the bare key (no quotes, no "Bearer ", no spaces or line break), not revoked, and from the same account.`;
     if (provider === 'groq' && k && !k.startsWith('gsk_')) msg += ' Groq keys start with "gsk_", this one does not.';
   }
   return msg;

@@ -1461,7 +1461,7 @@
     return data;
   }
 
-  // The server logs UTC ISO timestamps (Render runs in UTC and can't know
+  // The server logs UTC ISO timestamps (it runs in UTC and can't know
   // your time zone). The browser can — so convert here, keep the raw UTC
   // value in the tooltip.
   function fmtLogTs(iso) {
@@ -3209,7 +3209,7 @@
   let currentLogRid = '';
   let lastLogSig = '';
 
-  // Times in this panel are YOUR local time; Render's console (and the server)
+  // Times in this panel are YOUR local time; the host console (Railway/Render) and the server
   // stamp in UTC. Shown so the two are never confused while debugging.
   (function () {
     const off = -new Date().getTimezoneOffset();
@@ -6185,7 +6185,7 @@
       document.documentElement.classList.remove('autologin');
       $('#login-gate').style.display = '';
       $('#dashboard').hidden = true;
-      if (auto && /admin key|key is not valid/i.test(err.message)) {   // the saved key no longer works (changed on Render): forget it, ask again
+      if (auto && /admin key|key is not valid/i.test(err.message)) {   // the saved key no longer works (changed on Railway/Render): forget it, ask again
         try { localStorage.removeItem(KEY_STORE); } catch (_) {}
         $('#key-input').value = '';
         $('#login-error').textContent = `Your saved ${USER_MODE ? '' : 'admin '}key was rejected — enter the current one.`;
